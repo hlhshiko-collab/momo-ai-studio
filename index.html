@@ -1400,18 +1400,22 @@ function videoSettings(){
  return saved&&typeof saved==='object'?saved:{};
 }
 function saveVideoSettings(){
- if(!$('videoRememberSettings').checked)return;
- const data={baseUrl:$('videoBaseUrl').value,aspectRatio:$('videoAspect').value,resolution:$('videoResolution').value,duration:$('videoDuration').value,rememberKey:$('videoRememberKey').checked,apiKey:$('videoRememberKey').checked?$('videoApiKey').value:''};
+ const rememberSettings=$('videoRememberSettings').checked;
+ const rememberKey=$('videoRememberKey').checked;
+ const data={rememberSettings,rememberKey,apiKey:rememberKey?$('videoApiKey').value:''};
+ if(rememberSettings)Object.assign(data,{baseUrl:$('videoBaseUrl').value,aspectRatio:$('videoAspect').value,resolution:$('videoResolution').value,duration:$('videoDuration').value});
  safeStoreSet(VIDEO_SETTINGS_KEY,JSON.stringify(data));
 }
 function restoreVideoSettings(){
  const cfg=videoSettings();
- if(cfg.baseUrl)$('videoBaseUrl').value=cfg.baseUrl;
- if(cfg.aspectRatio)$('videoAspect').value=cfg.aspectRatio;
- if(cfg.resolution)$('videoResolution').value=cfg.resolution;
- if(cfg.duration)$('videoDuration').value=cfg.duration;
+ $('videoRememberSettings').checked=cfg.rememberSettings!==false;
+ if(cfg.rememberSettings!==false){
+  if(cfg.baseUrl)$('videoBaseUrl').value=cfg.baseUrl;
+  if(cfg.aspectRatio)$('videoAspect').value=cfg.aspectRatio;
+  if(cfg.resolution)$('videoResolution').value=cfg.resolution;
+  if(cfg.duration)$('videoDuration').value=cfg.duration;
+ }
  $('videoRememberKey').checked=cfg.rememberKey===true;
- if(typeof cfg.rememberSettings==='boolean')$('videoRememberSettings').checked=cfg.rememberSettings;
  if(cfg.rememberKey&&typeof cfg.apiKey==='string')$('videoApiKey').value=cfg.apiKey;
 }
 function videoStatus(message){$('videoStatus').textContent=message}
