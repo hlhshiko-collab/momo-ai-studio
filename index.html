@@ -204,9 +204,39 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  .msg-body{line-height:1.72}
  .attach-main,.file-main{min-height:40px}
 }
+
+/* v16.0 阶段一：独立视频创作工作区 */
+.workspace-nav{display:flex;gap:8px;flex-wrap:wrap}
+.workspace-nav button[aria-current="page"]{background:#eaf0ff;color:#405bb5;border:1px solid #dce5ff;box-shadow:none}
+.video-workspace{display:none;gap:14px}
+body.video-view #chatWorkspace{display:none}
+body.video-view #videoWorkspace{display:grid}
+body.video-view #clearBtn{display:none}
+.video-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.78fr);gap:12px}
+.video-card{background:#fff;border:1px solid var(--border);border-radius:15px;padding:14px;min-width:0}
+.video-card h2{font-size:16px;margin:0 0 12px}
+.video-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.video-form .wide{grid-column:1/-1}
+.video-form textarea{min-height:145px;resize:vertical}
+.video-inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.video-inline input[type=checkbox]{width:17px;height:17px}
+.video-output{min-height:220px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;color:var(--muted);text-align:center;background:#f8faff;border:1px dashed #d9e1f1;border-radius:13px;padding:12px}
+.video-output video{width:100%;max-height:480px;border-radius:10px;background:#111}
+.video-task{width:100%;border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff;text-align:left}
+.video-task-head{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:700}
+.video-progress{height:7px;background:#e8edf6;border-radius:9px;overflow:hidden;margin:10px 0}
+.video-progress>span{display:block;height:100%;width:0;background:linear-gradient(90deg,#6b83df,#9daef1);transition:width .25s}
+.video-muted{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.video-history{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.video-history-item{padding:9px;border:1px solid var(--border);border-radius:10px;background:#fff;font-size:12px}
+.video-history-item button{padding:6px 9px;font-size:11px}
+.video-status{font-size:12px;color:var(--muted);min-height:20px;overflow-wrap:anywhere}
+.video-warning{padding:9px 10px;border-radius:10px;background:#fff8e9;color:#87601d;font-size:11px;line-height:1.5}
+@media(max-width:720px){.video-layout{grid-template-columns:1fr}.video-form{grid-template-columns:1fr 1fr}.video-form .wide{grid-column:1/-1}.video-card{padding:12px}}
 </style></head>
 <body><main class="app">
 <header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub">文字对话 · Gemini 图片生成与局部修改 <span class="build-version">资料管理 v15.5</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
+<nav class="workspace-nav" aria-label="创作工作区"><button class="secondary" id="chatViewBtn" type="button" aria-current="page">文字 / 图片</button><button class="secondary" id="videoViewBtn" type="button">视频创作</button></nav>
 <div class="session-backdrop" id="sessionBackdrop"></div><aside class="session-drawer" id="sessionDrawer" aria-label="会话与资料管理"><div class="session-drawer-head"><strong>会话与资料管理</strong><button class="secondary" id="sessionCloseBtn" type="button">关闭</button></div><button id="newSessionBtn" type="button" class="session-new-btn">＋ 新建会话</button><input id="sessionSearch" class="session-search" type="search" placeholder="搜索所有会话和消息…" autocomplete="off"><div class="session-tools"><button class="secondary" id="archivedViewBtn" type="button">查看归档</button><button class="secondary" id="favoritesViewBtn" type="button">收藏夹</button></div><div id="sessionList" class="session-list"></div><div id="favoriteList" class="favorite-list" hidden></div><div class="session-data-tools"><div class="export-controls"><select id="sessionExportFormat" aria-label="导出格式"><option value="md">Markdown</option><option value="txt">TXT 文本</option></select><button class="secondary" id="exportCurrentBtn" type="button">导出当前</button><button class="secondary" id="exportAllBtn" type="button">导出全部</button></div><div class="backup-controls"><button class="secondary" id="backupDataBtn" type="button">备份所有资料</button><button class="secondary" id="restoreDataBtn" type="button">恢复资料备份</button><input id="restoreDataFile" type="file" accept=".json,application/json" hidden></div></div><div class="session-drawer-foot">记录保存在当前浏览器。资料备份不包含 API Key；图片文件与生成图片不会写入备份，请单独下载保存。</div></aside><section class="panel settings-panel">
 <details class="settings-details" id="settingsDetails" open>
 <summary><span class="settings-summary-title">连接与模型设置</span><span class="settings-summary-hint">API 地址、密钥、模型与生成参数</span><span class="settings-chevron">⌄</span></summary>
@@ -245,13 +275,38 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </div>
 </details>
 </section>
-<section class="panel chat"><div class="section-title">对话与生成结果</div><div class="chat-context" id="chatContext" aria-live="polite"><span class="context-mode" id="contextMode">文字聊天</span><span class="context-model" id="contextModel">尚未选择模型</span><span class="context-state" id="contextState">就绪</span></div><div class="messages" id="messages"><div class="welcome"><strong>你好，需要我帮你做什么？</strong>获取模型列表并选择模型后即可开始聊天。</div></div>
+<section class="panel chat" id="chatWorkspace"><div class="section-title">对话与生成结果</div><div class="chat-context" id="chatContext" aria-live="polite"><span class="context-mode" id="contextMode">文字聊天</span><span class="context-model" id="contextModel">尚未选择模型</span><span class="context-state" id="contextState">就绪</span></div><div class="messages" id="messages"><div class="welcome"><strong>你好，需要我帮你做什么？</strong>获取模型列表并选择模型后即可开始聊天。</div></div>
 <div class="attach-row">
 <button class="secondary attach-main" id="attachBtn" type="button">＋ 上传图片识别</button><input id="imageFiles" type="file" accept="image/*" multiple hidden>
 <button class="secondary file-main" id="fileBtn" type="button">＋ 上传文件</button><input id="documentFiles" type="file" accept=".pdf,.txt,.md,.csv,.json,.xml,.html,.log,.yaml,.yml,.js,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.css,.sql,.sh,.toml,.ini,text/*,application/pdf" multiple hidden>
 <span class="hint" id="attachHint">文字聊天模式可上传图片识别；PDF 和文本文件请使用 Gemini 模式。</span>
 </div><div class="attach-preview" id="attachPreview"></div><form class="composer" id="chatForm"><textarea id="prompt" placeholder="输入消息…（Enter 发送，Shift + Enter 换行）" required></textarea><button id="sendBtn" type="submit">发送</button></form>
 <div class="note" id="saveNote">设置保存在此网站的浏览器存储中。API Key 默认不保存；只有开启“记住 API Key”才会保存在本机浏览器。请勿在公共设备使用。浏览器跨域请求是否可用取决于服务商的 CORS 设置。</div></section>
+
+<section class="video-workspace" id="videoWorkspace" aria-label="视频创作工作区">
+ <div class="video-layout">
+  <div class="video-card">
+   <h2>WAN 3.0 视频生成</h2>
+   <div class="video-warning">当前阶段先支持文生视频。参考图片、首尾帧、音频和参考视频将在后续阶段加入。视频 API 与现有聊天 API 独立配置。</div>
+   <div class="video-form" style="margin-top:12px">
+    <div class="field wide"><label for="videoBaseUrl">Grsai API 节点</label><select id="videoBaseUrl"><option value="https://grsaiapi.com">全球节点 · grsaiapi.com</option><option value="https://grsai.dakka.com.cn">国内直连 · grsai.dakka.com.cn</option></select></div>
+    <div class="field wide"><label for="videoApiKey">视频 API Key</label><input id="videoApiKey" type="password" placeholder="填写 Grsai API Key" autocomplete="off"><label class="video-inline"><input id="videoRememberKey" type="checkbox">仅在此设备记住视频 API Key</label></div>
+    <div class="field wide"><label for="videoPrompt">视频提示词</label><textarea id="videoPrompt" placeholder="描述场景、主体动作、镜头运动、光线、风格和声音……" required></textarea></div>
+    <div class="field"><label for="videoAspect">画面比例</label><select id="videoAspect"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option><option>3:4</option><option>21:9</option></select></div>
+    <div class="field"><label for="videoResolution">分辨率</label><select id="videoResolution"><option>720p</option><option>480p</option><option>1080p</option></select></div>
+    <div class="field"><label for="videoDuration">视频时长</label><select id="videoDuration"><option value="2">2 秒</option><option value="3">3 秒</option><option value="4">4 秒</option><option value="5">5 秒</option><option value="6">6 秒</option><option value="7">7 秒</option><option value="8">8 秒</option><option value="9">9 秒</option><option value="10" selected>10 秒</option><option value="11">11 秒</option><option value="12">12 秒</option><option value="13">13 秒</option><option value="14">14 秒</option><option value="15">15 秒</option><option value="16">16 秒</option><option value="17">17 秒</option><option value="18">18 秒</option><option value="19">19 秒</option><option value="20">20 秒</option><option value="21">21 秒</option><option value="22">22 秒</option><option value="23">23 秒</option><option value="24">24 秒</option><option value="25">25 秒</option><option value="26">26 秒</option><option value="27">27 秒</option><option value="28">28 秒</option><option value="29">29 秒</option><option value="30">30 秒</option></select></div>
+    <div class="field"><label for="videoSeed">随机种子（可选）</label><input id="videoSeed" type="number" step="1" placeholder="留空随机"></div>
+    <div class="field wide"><label class="video-inline"><input id="videoRememberSettings" type="checkbox" checked>记住非敏感视频设置</label></div>
+    <div class="field wide"><button id="videoGenerateBtn" type="button">生成视频</button><div class="video-status" id="videoStatus" aria-live="polite">请填写视频 API Key 和提示词。</div></div>
+   </div>
+  </div>
+  <div class="video-card">
+   <h2>生成结果</h2>
+   <div class="video-output" id="videoOutput"><span>🎬</span><strong>视频将在这里显示</strong><span class="video-muted">提交任务后可查看进度，完成后直接预览和下载。</span></div>
+   <div class="video-history" id="videoHistory"></div>
+  </div>
+ </div>
+</section>
 </main>
 <div id="imageLightbox" role="dialog" aria-modal="true" aria-label="图片预览">
  <button class="lightbox-close" id="lightboxClose" type="button" aria-label="关闭预览">×</button>
@@ -1335,6 +1390,121 @@ $('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.pr
 if(safeStoreGet(SAVE_KEY))status('已恢复上次设置。模型列表已缓存时会自动显示；切换模式无需重复手动获取。');else status('首次使用：填写 API 地址和 Key，再获取一次模型列表；之后会自动缓存。');
 activateModeModels($('apiMode').value,{autoFetch:!!$('apiKey').value.trim(),quiet:true});
 refreshModeGuidance();updateChatContext();
+
+/* v16.0 阶段一：Grsai WAN 3.0 文生视频与异步任务 */
+const VIDEO_SETTINGS_KEY='momo_ai_studio_video_settings_v1';
+const VIDEO_TASKS_KEY='momo_ai_studio_video_tasks_v1';
+let videoBusy=false,videoPollStop=false;
+function videoSettings(){
+ const saved=(()=>{try{return JSON.parse(safeStoreGet(VIDEO_SETTINGS_KEY)||'{}')}catch(e){return {}}})();
+ return saved&&typeof saved==='object'?saved:{};
+}
+function saveVideoSettings(){
+ if(!$('videoRememberSettings').checked)return;
+ const data={baseUrl:$('videoBaseUrl').value,aspectRatio:$('videoAspect').value,resolution:$('videoResolution').value,duration:$('videoDuration').value,rememberKey:$('videoRememberKey').checked,apiKey:$('videoRememberKey').checked?$('videoApiKey').value:''};
+ safeStoreSet(VIDEO_SETTINGS_KEY,JSON.stringify(data));
+}
+function restoreVideoSettings(){
+ const cfg=videoSettings();
+ if(cfg.baseUrl)$('videoBaseUrl').value=cfg.baseUrl;
+ if(cfg.aspectRatio)$('videoAspect').value=cfg.aspectRatio;
+ if(cfg.resolution)$('videoResolution').value=cfg.resolution;
+ if(cfg.duration)$('videoDuration').value=cfg.duration;
+ $('videoRememberKey').checked=cfg.rememberKey===true;
+ if(cfg.rememberKey&&typeof cfg.apiKey==='string')$('videoApiKey').value=cfg.apiKey;
+}
+function videoStatus(message){$('videoStatus').textContent=message}
+function videoTasks(){try{const x=JSON.parse(safeStoreGet(VIDEO_TASKS_KEY)||'[]');return Array.isArray(x)?x:[]}catch(e){return []}}
+function saveVideoTask(task){const all=videoTasks().filter(x=>x.id!==task.id);all.unshift(task);safeStoreSet(VIDEO_TASKS_KEY,JSON.stringify(all.slice(0,30)));renderVideoHistory()}
+function renderVideoHistory(){
+ const root=$('videoHistory');root.replaceChildren();
+ videoTasks().slice(0,8).forEach(task=>{
+  const item=document.createElement('div');item.className='video-history-item';
+  const title=document.createElement('strong');title.textContent=(task.prompt||'视频任务').slice(0,72);
+  const meta=document.createElement('div');meta.className='video-muted';meta.textContent=(task.status||'unknown')+' · '+(task.duration||'?')+'秒 · '+(task.resolution||'');
+  item.append(title,meta);
+  if(task.url){const open=document.createElement('button');open.type='button';open.className='secondary';open.textContent='重新预览';open.onclick=()=>showVideoResult(task.url);item.append(open)}
+  root.append(item);
+ });
+}
+function showVideoResult(url){
+ const root=$('videoOutput');root.replaceChildren();
+ const player=document.createElement('video');player.controls=true;player.playsInline=true;player.preload='metadata';player.src=url;
+ const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';link.textContent='打开视频原文件';
+ link.style.color='var(--accent)';link.style.fontWeight='700';
+ const download=document.createElement('a');download.href=url;download.download='momo-wan-video.mp4';download.textContent='下载视频';download.style.color='var(--accent)';download.style.fontWeight='700';
+ root.append(player,link,download);
+}
+function renderVideoProgress(progress,message){
+ const root=$('videoOutput');root.replaceChildren();
+ const task=document.createElement('div');task.className='video-task';
+ const head=document.createElement('div');head.className='video-task-head';
+ const label=document.createElement('span');label.textContent='WAN 3.0 任务';
+ const pct=document.createElement('span');pct.textContent=Number.isFinite(progress)?Math.max(0,Math.min(100,progress))+'%':'处理中';
+ head.append(label,pct);
+ const rail=document.createElement('div');rail.className='video-progress';
+ const bar=document.createElement('span');bar.style.width=(Number.isFinite(progress)?Math.max(0,Math.min(100,progress)):0)+'%';rail.append(bar);
+ const detail=document.createElement('div');detail.className='video-muted';detail.textContent=message;
+ task.append(head,rail,detail);root.append(task);
+}
+async function videoFetch(url,options={}){
+ const key=$('videoApiKey').value.trim();if(!key)throw new Error('请先填写独立的视频 API Key。');
+ const response=await fetch(url,{...options,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json',Accept:'application/json',...(options.headers||{})}});
+ let data={};const raw=await response.text();try{data=raw?JSON.parse(raw):{}}catch(e){throw new Error('服务端返回的不是有效 JSON：'+raw.slice(0,300))}
+ if(!response.ok)throw new Error(data.error||data.message||('HTTP '+response.status));
+ return data;
+}
+const videoSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function pollVideoTask(id,task){
+ videoPollStop=false;let attempts=0;
+ while(!videoPollStop&&attempts<450){
+  attempts++;await videoSleep(attempts===1?1800:4000);if(videoPollStop)return;
+  try{
+   const baseUrl=$('videoBaseUrl').value.replace(/\/$/,'');
+   const data=await videoFetch(baseUrl+'/v1/api/result?id='+encodeURIComponent(id),{method:'GET'});
+   const progress=Number.isFinite(Number(data.progress))?Number(data.progress):null;
+   renderVideoProgress(progress,data.status==='running'?'任务生成中，正在等待服务端结果…':'正在获取任务状态…');
+   task.status=data.status||'running';task.progress=progress;task.updatedAt=Date.now();saveVideoTask(task);
+   if(data.status==='succeeded'){
+    const url=data.results?.find(x=>x&&typeof x.url==='string')?.url;
+    if(!url)throw new Error('任务显示成功，但响应中没有 results[].url。');
+    task.url=url;task.status='succeeded';task.usage=data.usage||null;saveVideoTask(task);showVideoResult(url);videoStatus('视频生成成功。请尽快下载保存，任务查询结果仅保留有限时间。');return;
+   }
+   if(data.status==='failed'||data.status==='violation'){
+    task.error=data.error||data.status;saveVideoTask(task);videoStatus('视频任务'+(data.status==='violation'?'未通过安全审核':'生成失败')+'：'+task.error);return;
+   }
+  }catch(err){
+   videoStatus('查询暂时失败，将继续重试：'+err.message);
+  }
+ }
+ if(!videoPollStop)videoStatus('轮询次数已达到上限。任务 ID：'+id+'。可稍后重新查询（最终结果查询有效期为 2 小时）。');
+}
+async function startVideoGeneration(){
+ if(videoBusy)return;
+ const prompt=$('videoPrompt').value.trim();if(!prompt){videoStatus('请先填写视频提示词。');return}
+ if(!$('videoApiKey').value.trim()){videoStatus('请先填写独立的视频 API Key。');return}
+ videoBusy=true;$('videoGenerateBtn').disabled=true;videoStatus('正在提交 WAN 3.0 生成任务…');saveVideoSettings();
+ const baseUrl=$('videoBaseUrl').value.replace(/\/$/,'');
+ const payload={model:'wan-3.0',prompt,aspectRatio:$('videoAspect').value,resolution:$('videoResolution').value,duration:Number($('videoDuration').value),replyType:'async'};
+ const seed=$('videoSeed').value.trim();if(seed){const n=Number(seed);if(Number.isInteger(n))payload.seed=n}
+ const task={id:'pending-'+Date.now(),prompt,createdAt:Date.now(),duration:payload.duration,resolution:payload.resolution,status:'submitting'};
+ try{
+  const data=await videoFetch(baseUrl+'/v1/api/generate',{method:'POST',body:JSON.stringify(payload)});
+  if(!data.id)throw new Error('接口未返回任务 ID：'+JSON.stringify(data).slice(0,500));
+  task.id=data.id;task.status=data.status||'running';saveVideoTask(task);
+  videoStatus('任务已提交，任务 ID：'+data.id);
+  renderVideoProgress(null,'已提交任务，正在查询生成进度…');
+  await pollVideoTask(data.id,task);
+ }catch(err){task.status='failed';task.error=err.message;saveVideoTask(task);videoStatus('视频生成请求失败：'+err.message)}
+ finally{videoBusy=false;$('videoGenerateBtn').disabled=false}
+}
+$('chatViewBtn').addEventListener('click',()=>{document.body.classList.remove('video-view');$('chatViewBtn').setAttribute('aria-current','page');$('videoViewBtn').removeAttribute('aria-current')});
+$('videoViewBtn').addEventListener('click',()=>{document.body.classList.add('video-view');$('videoViewBtn').setAttribute('aria-current','page');$('chatViewBtn').removeAttribute('aria-current');renderVideoHistory()});
+$('videoGenerateBtn').addEventListener('click',startVideoGeneration);
+['videoBaseUrl','videoAspect','videoResolution','videoDuration','videoRememberKey'].forEach(id=>$(id).addEventListener('change',saveVideoSettings));
+$('videoApiKey').addEventListener('change',saveVideoSettings);
+restoreVideoSettings();renderVideoHistory();
+
 </script><script>
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   let reloadedForWorkerUpdate = false;
