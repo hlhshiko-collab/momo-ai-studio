@@ -1,4 +1,4 @@
-const CACHE='momo-ai-studio-v15.5';
+const CACHE='momo-ai-studio-v16.0-a1';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg'];
 const INDEX_CACHE_KEY=new URL('./index.html',self.registration.scope).toString();
 
