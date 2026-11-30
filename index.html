@@ -233,6 +233,14 @@ body.video-view #clearBtn{display:none}
 .video-status{font-size:12px;color:var(--muted);min-height:20px;overflow-wrap:anywhere}
 .video-warning{padding:9px 10px;border-radius:10px;background:#fff8e9;color:#87601d;font-size:11px;line-height:1.5}
 @media(max-width:720px){.video-layout{grid-template-columns:1fr}.video-form{grid-template-columns:1fr 1fr}.video-form .wide{grid-column:1/-1}.video-card{padding:12px}}
+
+/* v16.1 图生视频参考图 */
+.video-image-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.video-image-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:9px}
+.video-image-thumb{position:relative;min-width:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#f7f8fb}
+.video-image-thumb img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover}
+.video-image-thumb button{position:absolute;right:4px;top:4px;border:0;border-radius:50%;width:25px;height:25px;padding:0;background:#20242dcc;color:#fff}
+.video-image-thumb span{display:block;padding:4px 6px;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style></head>
 <body><main class="app">
 <header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub">文字对话 · 图片生成 · WAN 3.0 视频创作 <span class="build-version">v16.0 阶段一</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
@@ -287,11 +295,12 @@ body.video-view #clearBtn{display:none}
  <div class="video-layout">
   <div class="video-card">
    <h2>WAN 3.0 视频生成</h2>
-   <div class="video-warning">当前阶段先支持文生视频。参考图片、首尾帧、音频和参考视频将在后续阶段加入。视频 API 与现有聊天 API 独立配置。</div>
+   <div class="video-warning">支持文生视频与图生视频。参考图片最多 10 张，支持 JPG、PNG、WebP；图片只在本次生成请求中使用，不会写入聊天记录或长期保存。首尾帧、音频和参考视频将在后续阶段加入。</div>
    <div class="video-form" style="margin-top:12px">
     <div class="field wide"><label for="videoBaseUrl">Grsai API 节点</label><select id="videoBaseUrl"><option value="https://grsaiapi.com">全球节点 · grsaiapi.com</option><option value="https://grsai.dakka.com.cn">国内直连 · grsai.dakka.com.cn</option></select></div>
     <div class="field wide"><label for="videoApiKey">视频 API Key</label><input id="videoApiKey" type="password" placeholder="填写 Grsai API Key" autocomplete="off"><label class="video-inline"><input id="videoRememberKey" type="checkbox">仅在此设备记住视频 API Key</label></div>
     <div class="field wide"><label for="videoPrompt">视频提示词</label><textarea id="videoPrompt" placeholder="描述场景、主体动作、镜头运动、光线、风格和声音……" required></textarea></div>
+    <div class="field wide"><label>参考图片（可选，图生视频）</label><div class="video-image-tools"><button class="secondary" id="videoImagePickBtn" type="button">＋ 添加参考图片</button><button class="secondary" id="videoImageClearBtn" type="button">清空图片</button><input id="videoImageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><span class="video-muted" id="videoImageCount">尚未添加图片</span></div><div class="video-image-preview" id="videoImagePreview"></div><div class="video-muted">最多 10 张；支持 base64 传输。建议优先上传清晰主体图，图片总大小限制 14 MB。</div></div>
     <div class="field"><label for="videoAspect">画面比例</label><select id="videoAspect"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option><option>3:4</option><option>21:9</option></select></div>
     <div class="field"><label for="videoResolution">分辨率</label><select id="videoResolution"><option>720p</option><option>480p</option><option>1080p</option></select></div>
     <div class="field"><label for="videoDuration">视频时长</label><select id="videoDuration"><option value="2">2 秒</option><option value="3">3 秒</option><option value="4">4 秒</option><option value="5">5 秒</option><option value="6">6 秒</option><option value="7">7 秒</option><option value="8">8 秒</option><option value="9">9 秒</option><option value="10" selected>10 秒</option><option value="11">11 秒</option><option value="12">12 秒</option><option value="13">13 秒</option><option value="14">14 秒</option><option value="15">15 秒</option><option value="16">16 秒</option><option value="17">17 秒</option><option value="18">18 秒</option><option value="19">19 秒</option><option value="20">20 秒</option><option value="21">21 秒</option><option value="22">22 秒</option><option value="23">23 秒</option><option value="24">24 秒</option><option value="25">25 秒</option><option value="26">26 秒</option><option value="27">27 秒</option><option value="28">28 秒</option><option value="29">29 秒</option><option value="30">30 秒</option></select></div>
@@ -1484,6 +1493,40 @@ async function pollVideoTask(id,task){
  }
  if(!videoPollStop)videoStatus('轮询次数已达到上限。任务 ID：'+id+'。可稍后重新查询（最终结果查询有效期为 2 小时）。');
 }
+let videoReferenceImages=[];
+function renderVideoReferenceImages(){
+ const root=$('videoImagePreview');root.replaceChildren();
+ $('videoImageCount').textContent=videoReferenceImages.length?('已添加 '+videoReferenceImages.length+'/10 张参考图片'):'尚未添加图片';
+ videoReferenceImages.forEach((item,index)=>{
+  const wrap=document.createElement('div');wrap.className='video-image-thumb';
+  const img=document.createElement('img');img.src=item.dataUrl;img.alt=item.name;
+  const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','移除 '+item.name);
+  remove.addEventListener('click',()=>{videoReferenceImages.splice(index,1);renderVideoReferenceImages()});
+  const name=document.createElement('span');name.textContent=item.name;
+  wrap.append(img,remove,name);root.append(wrap);
+ });
+}
+$('videoImagePickBtn').addEventListener('click',()=>$('videoImageFiles').click());
+$('videoImageClearBtn').addEventListener('click',()=>{videoReferenceImages=[];renderVideoReferenceImages()});
+$('videoImageFiles').addEventListener('change',async()=>{
+ const files=Array.from($('videoImageFiles').files||[]);$('videoImageFiles').value='';
+ let added=0;
+ for(const file of files){
+  if(videoReferenceImages.length>=10){videoStatus('参考图片最多支持 10 张。');break}
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)){videoStatus('仅支持 JPG、PNG、WebP 图片：'+file.name);continue}
+  if(file.size>10*1024*1024){videoStatus('单张图片不能超过 10 MB：'+file.name);continue}
+  const total=videoReferenceImages.reduce((sum,item)=>sum+item.size,0);
+  if(total+file.size>14*1024*1024){videoStatus('参考图片总大小不能超过 14 MB，请压缩或减少图片。');break}
+  try{
+   const dataUrl=await fileToDataUrl(file);
+   videoReferenceImages.push({name:file.name,type:file.type,dataUrl,size:file.size});
+   added++;
+  }catch(err){videoStatus('读取参考图片失败：'+err.message)}
+ }
+ renderVideoReferenceImages();
+ if(added)videoStatus('已添加 '+videoReferenceImages.length+' 张参考图片。生成时将使用图生视频模式。');
+});
+
 async function startVideoGeneration(){
  if(videoBusy)return;
  const prompt=$('videoPrompt').value.trim();if(!prompt){videoStatus('请先填写视频提示词。');return}
@@ -1491,13 +1534,14 @@ async function startVideoGeneration(){
  videoBusy=true;$('videoGenerateBtn').disabled=true;videoStatus('正在提交 WAN 3.0 生成任务…');saveVideoSettings();
  const baseUrl=$('videoBaseUrl').value.replace(/\/$/,'');
  const payload={model:'wan-3.0',prompt,aspectRatio:$('videoAspect').value,resolution:$('videoResolution').value,duration:Number($('videoDuration').value),replyType:'async'};
+ if(videoReferenceImages.length)payload.images=videoReferenceImages.map(item=>item.dataUrl);
  const seed=$('videoSeed').value.trim();if(seed){const n=Number(seed);if(Number.isInteger(n))payload.seed=n}
- const task={id:'pending-'+Date.now(),prompt,createdAt:Date.now(),duration:payload.duration,resolution:payload.resolution,status:'submitting'};
+ const task={id:'pending-'+Date.now(),prompt,createdAt:Date.now(),duration:payload.duration,resolution:payload.resolution,status:'submitting',inputImageCount:videoReferenceImages.length};
  try{
   const data=await videoFetch(baseUrl+'/v1/api/generate',{method:'POST',body:JSON.stringify(payload)});
   if(!data.id)throw new Error('接口未返回任务 ID：'+JSON.stringify(data).slice(0,500));
   task.id=data.id;task.status=data.status||'running';saveVideoTask(task);
-  videoStatus('任务已提交，任务 ID：'+data.id);
+  videoStatus('任务已提交（'+(videoReferenceImages.length?'图生视频':'文生视频')+'），任务 ID：'+data.id);
   renderVideoProgress(null,'已提交任务，正在查询生成进度…');
   await pollVideoTask(data.id,task);
  }catch(err){task.status='failed';task.error=err.message;saveVideoTask(task);videoStatus('视频生成请求失败：'+err.message)}
