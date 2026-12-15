@@ -2,7 +2,7 @@
   "id": "./",
   "name": "AI Studio · 墨墨 API",
   "short_name": "AI Studio",
-  "description": "个人使用的墨墨 API 文字聊天、Gemini 图片生成、图片修改与文件分析工具",
+  "description": "个人使用的墨墨 API 文字聊天、Gemini 图片生成、视频创作与手机屏幕截图问答工具",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
@@ -17,5 +17,24 @@
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./share-target/",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "screenImage",
+          "accept": [
+            "image/*",
+            ".png",
+            ".jpg",
+            ".jpeg",
+            ".webp"
+          ]
+        }
+      ]
+    }
+  }
 }
