@@ -347,7 +347,7 @@ body.screen-view #clearBtn{display:none}
   <label for="screenQuestion" style="display:block;margin-top:14px">你想了解什么？</label>
   <textarea id="screenQuestion" class="screen-question">请讲解截图中的内容，结合画面文字和图像解释重点；遇到专业术语请给出通俗说明。</textarea>
   <button id="screenAskBtn" type="button" style="width:100%;margin-top:10px">分析截图并提问</button>
-  <p class="screen-note">发送后会切换到「文字 / 图片」对话区显示结果，并沿用当前会话上下文。截图只在当前页面内存中暂存，不写入本地存储；发送给模型前不会上传。你也可以在相册中使用系统「分享」功能，将截图直接分享给已安装的 AI Studio（需 Android 浏览器支持）。</p>
+  <p class="screen-note">发送后会切换到「文字 / 图片」对话区显示结果，并沿用当前会话上下文。直接从相册选择的截图只暂存在当前页面内存中；通过系统「分享」进入时，会短暂写入设备本地 IndexedDB 供页面接收，读取后立即删除。点击分析前不会发送给模型；点击后才会发给当前 API 服务商。</p>
  </div>
 </section>
 </main>
@@ -1636,7 +1636,7 @@ $('screenAskBtn').addEventListener('click',()=>{
  if(requestInProgress){screenStatus('当前 AI 请求仍在进行，请等待完成。');return}
  if($('apiMode').value!=='chat'){screenStatus('请先在连接与模型设置中选择「文字聊天（OpenAI 兼容）」模式。');return}
  const model=selectedModel();if(!model){screenStatus('请先获取并选择支持视觉输入的聊天模型。');return}
- if(state.pendingImages.length){screenStatus('聊天输入区已有待发送图片，请先发送或移除，避免混淆。');return}
+ if(state.pendingImages.length||state.pendingFiles.length){screenStatus('文字 / 图片对话区已有待发送附件，请先发送或移除，避免混淆。');return}
  const dataUrl=screenLatestImage;
  state.pendingImages.push({name:'phone-screen-screenshot.jpg',mimeType:'image/jpeg',dataUrl,base64:dataUrl.split(',')[1]||'',size:Math.floor(dataUrl.length*0.75)});
  renderPendingImages();
