@@ -1,6 +1,44 @@
-const CACHE='momo-ai-studio-v17.0';
+const CACHE='momo-ai-studio-v17.0-mobile';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg'];
 const INDEX_CACHE_KEY=new URL('./index.html',self.registration.scope).toString();
+
+const SHARE_TARGET_PATH=new URL('./share-target/',self.registration.scope).pathname;
+const SHARE_DB='momo-ai-studio-share-inbox-v1';
+function saveSharedScreenImage(record){
+  return new Promise((resolve,reject)=>{
+    const open=indexedDB.open(SHARE_DB,1);
+    open.onupgradeneeded=()=>{
+      const db=open.result;
+      if(!db.objectStoreNames.contains('images'))db.createObjectStore('images',{keyPath:'id'});
+    };
+    open.onerror=()=>reject(open.error||new Error('Unable to open share inbox'));
+    open.onsuccess=()=>{
+      const db=open.result;
+      try{
+        const tx=db.transaction('images','readwrite');
+        tx.objectStore('images').put(record);
+        tx.oncomplete=()=>{db.close();resolve()};
+        tx.onerror=()=>{db.close();reject(tx.error||new Error('Unable to store shared image'))};
+        tx.onabort=()=>{db.close();reject(tx.error||new Error('Share storage aborted'))};
+      }catch(error){db.close();reject(error)}
+    };
+  });
+}
+async function handleSharedScreenImage(request){
+  const redirect=(value)=>Response.redirect(new URL('./?screen-share-error='+encodeURIComponent(value),self.registration.scope).toString(),303);
+  try{
+    const form=await request.formData();
+    const file=form.get('screenImage');
+    if(!file||typeof file.arrayBuffer!=='function'||!(file.type||'').startsWith('image/'))return redirect('invalid');
+    if(file.size>12*1024*1024)return redirect('too-large');
+    const id=(self.crypto&&crypto.randomUUID)?crypto.randomUUID():(Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+    await saveSharedScreenImage({id,name:file.name||'shared-screenshot',type:file.type||'image/jpeg',size:file.size,blob:file,createdAt:Date.now()});
+    return Response.redirect(new URL('./?screen-share='+encodeURIComponent(id),self.registration.scope).toString(),303);
+  }catch(error){
+    return redirect('invalid');
+  }
+}
+
 
 self.addEventListener('install',event=>{
   event.waitUntil(
@@ -23,7 +61,12 @@ self.addEventListener('activate',event=>{
 self.addEventListener('fetch',event=>{
   const request=event.request;
   const url=new URL(request.url);
-  if(request.method!=='GET'||url.origin!==self.location.origin)return;
+  if(url.origin!==self.location.origin)return;
+  if(request.method==='POST'&&url.pathname===SHARE_TARGET_PATH){
+    event.respondWith(handleSharedScreenImage(request));
+    return;
+  }
+  if(request.method!=='GET')return;
 
   const isPage=request.mode==='navigate'||url.pathname.endsWith('/index.html')||url.pathname.endsWith('/');
   if(isPage){
