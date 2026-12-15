@@ -250,14 +250,15 @@ body.screen-view #clearBtn{display:none}
 .screen-card{background:#fff;border:1px solid var(--border);border-radius:15px;padding:14px;min-width:0}
 .screen-card h2{font-size:16px;margin:0 0 10px}
 .screen-controls{display:flex;gap:8px;flex-wrap:wrap}
-.screen-preview{width:100%;min-height:190px;max-height:420px;object-fit:contain;background:#f6f8fc;border:1px dashed #d9e1f1;border-radius:12px}
+.screen-preview{display:block;width:100%;max-height:62vh;object-fit:contain;background:#f6f8fc;border:1px dashed #d9e1f1;border-radius:12px;margin-top:10px}
+.screen-preview[hidden]{display:none}
 .screen-state{font-size:12px;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}
-.screen-question{width:100%;min-height:100px;resize:vertical}
+.screen-question{width:100%;min-height:108px;resize:vertical}
 .screen-note{font-size:12px;color:var(--muted);line-height:1.6}
-@media(max-width:620px){.screen-card{padding:12px}.screen-preview{min-height:160px}}
+@media(max-width:620px){.screen-card{padding:12px}.screen-controls button{flex:1 1 42%}.screen-preview{max-height:58vh}}
 </style></head>
 <body><main class="app">
-<header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub">文字对话 · 图片生成 · WAN 3.0 视频创作 <span class="build-version">v16.1 图生视频</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
+<header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub">文字对话 · 图片生成 · WAN 3.0 视频创作 · 手机截图助手 <span class="build-version">v17.0 手机端</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
 <nav class="workspace-nav" aria-label="创作工作区"><button class="secondary" id="chatViewBtn" type="button" aria-current="page">文字 / 图片</button><button class="secondary" id="videoViewBtn" type="button">视频创作</button><button class="secondary" id="screenViewBtn" type="button">屏幕助手</button></nav>
 <div class="session-backdrop" id="sessionBackdrop"></div><aside class="session-drawer" id="sessionDrawer" aria-label="会话与资料管理"><div class="session-drawer-head"><strong>会话与资料管理</strong><button class="secondary" id="sessionCloseBtn" type="button">关闭</button></div><button id="newSessionBtn" type="button" class="session-new-btn">＋ 新建会话</button><input id="sessionSearch" class="session-search" type="search" placeholder="搜索所有会话和消息…" autocomplete="off"><div class="session-tools"><button class="secondary" id="archivedViewBtn" type="button">查看归档</button><button class="secondary" id="favoritesViewBtn" type="button">收藏夹</button></div><div id="sessionList" class="session-list"></div><div id="favoriteList" class="favorite-list" hidden></div><div class="session-data-tools"><div class="export-controls"><select id="sessionExportFormat" aria-label="导出格式"><option value="md">Markdown</option><option value="txt">TXT 文本</option></select><button class="secondary" id="exportCurrentBtn" type="button">导出当前</button><button class="secondary" id="exportAllBtn" type="button">导出全部</button></div><div class="backup-controls"><button class="secondary" id="backupDataBtn" type="button">备份所有资料</button><button class="secondary" id="restoreDataBtn" type="button">恢复资料备份</button><input id="restoreDataFile" type="file" accept=".json,application/json" hidden></div></div><div class="session-drawer-foot">记录保存在当前浏览器。资料备份不包含 API Key；图片文件与生成图片不会写入备份，请单独下载保存。</div></aside><section class="panel settings-panel">
 <details class="settings-details" id="settingsDetails" open>
@@ -332,22 +333,21 @@ body.screen-view #clearBtn{display:none}
 </section>
 <section class="screen-workspace" id="screenWorkspace" aria-label="屏幕助手工作区">
  <div class="screen-card">
-  <h2>屏幕助手</h2>
-  <div class="video-warning">被动问答模式：每 3 秒在本地更新一次最新画面，但不会自动向 AI 发送。只有你点击「分析当前画面并提问」后，当前截图才会发送给已选择的视觉模型。</div>
+  <h2>手机屏幕助手</h2>
+  <div class="video-warning">被动问答模式：先在手机上截取屏幕，再选择截图并提出问题。只有点击「分析截图」后，图片才会发送给 AI；不会自动读取手机屏幕，也不会后台采集。</div>
   <div class="screen-controls" style="margin-top:12px">
-   <button class="secondary" id="screenUploadBtn" type="button">＋ 选择手机截图</button>
+   <button class="secondary" id="screenUploadBtn" type="button">＋ 从相册选择截图</button>
    <input id="screenUploadInput" type="file" accept="image/*" hidden>
-   <button class="secondary" id="screenStartBtn" type="button">开始电脑屏幕共享</button>
-   <button class="secondary" id="screenStopBtn" type="button" disabled>停止共享</button>
+   <button class="secondary" id="screenClearBtn" type="button" disabled>清除截图</button>
+   <button class="secondary" id="screenOpenChatBtn" type="button">打开对话</button>
   </div>
-  <div class="screen-state" id="screenStatus" aria-live="polite">手机可选择系统截图；电脑可主动授权共享屏幕。</div>
-  <video id="screenLiveVideo" class="screen-preview" autoplay muted playsinline hidden></video>
-  <img id="screenImagePreview" class="screen-preview" alt="待分析的屏幕截图预览" hidden>
-  <div class="screen-state" id="screenFrameStatus">尚未获取画面。</div>
+  <div class="screen-state" id="screenStatus" aria-live="polite">先使用手机系统截图，再从相册选择图片。</div>
+  <img id="screenImagePreview" class="screen-preview" alt="待分析的手机屏幕截图预览" hidden>
+  <div class="screen-state" id="screenFrameStatus">尚未选择截图。</div>
   <label for="screenQuestion" style="display:block;margin-top:14px">你想了解什么？</label>
-  <textarea id="screenQuestion" class="screen-question" placeholder="例如：请讲解当前课程画面中的知识点，解释专业术语，并指出重点。">请讲解当前屏幕中的内容，结合画面文字和图像解释重点，遇到专业术语请给出通俗说明。</textarea>
-  <button id="screenAskBtn" type="button" style="width:100%;margin-top:10px">分析当前画面并提问</button>
-  <p class="screen-note">隐私说明：截图和抽帧仅暂存在当前页面内存中，不会自动保存到聊天历史或本地存储。发送时使用现有 API Key 和已选择的支持视觉输入的 OpenAI 兼容聊天模型。电脑屏幕共享需要 HTTPS、浏览器支持并由你每次主动授权。</p>
+  <textarea id="screenQuestion" class="screen-question">请讲解截图中的内容，结合画面文字和图像解释重点；遇到专业术语请给出通俗说明。</textarea>
+  <button id="screenAskBtn" type="button" style="width:100%;margin-top:10px">分析截图并提问</button>
+  <p class="screen-note">发送后会切换到「文字 / 图片」对话区显示结果，并沿用当前会话上下文。截图只在当前页面内存中暂存，不写入本地存储；发送给模型前不会上传。你也可以在相册中使用系统「分享」功能，将截图直接分享给已安装的 AI Studio（需 Android 浏览器支持）。</p>
  </div>
 </section>
 </main>
@@ -1561,60 +1561,61 @@ $('videoImageFiles').addEventListener('change',async()=>{
  if(added)videoStatus('已添加 '+videoReferenceImages.length+' 张参考图片。生成时将使用图生视频模式。');
 });
 
-/* v17.0：手机截图 + 电脑屏幕共享；被动问答，3 秒本地抽帧 */
-let screenStream=null,screenFrameTimer=null,screenLatestImage=null,screenFrameBusy=false;
+/* v17.0：手机截图问答（不读取系统屏幕、不自动采集） */
+let screenLatestImage=null;
 function screenStatus(message){$('screenStatus').textContent=message}
 function screenFrameStatus(message){$('screenFrameStatus').textContent=message}
-function stopScreenShare(message='屏幕共享已停止。'){
- if(screenFrameTimer){clearInterval(screenFrameTimer);screenFrameTimer=null}
- if(screenStream){screenStream.getTracks().forEach(track=>track.stop());screenStream=null}
- const video=$('screenLiveVideo');video.pause();video.srcObject=null;video.hidden=true;
- $('screenStopBtn').disabled=true;$('screenStartBtn').disabled=false;
- if(message)screenStatus(message);
-}
 function screenSetImage(dataUrl,label){
  screenLatestImage=dataUrl;
- $('screenImagePreview').src=dataUrl;$('screenImagePreview').hidden=false;
- $('screenLiveVideo').hidden=true;
- screenFrameStatus(label+'；当前画面已就绪，尚未发送给 AI。');
+ $('screenImagePreview').src=dataUrl;
+ $('screenImagePreview').hidden=false;
+ $('screenClearBtn').disabled=false;
+ screenFrameStatus(label+'；截图已就绪，尚未发送给 AI。');
 }
-async function screenCaptureFrame(){
- if(!screenStream||screenFrameBusy)return;
- const video=$('screenLiveVideo');
- if(video.readyState<2||!video.videoWidth||!video.videoHeight)return;
- screenFrameBusy=true;
- try{
-  const scale=Math.min(1,1280/video.videoWidth);
-  const canvas=document.createElement('canvas');
-  canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
-  canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
-  const ctx=canvas.getContext('2d',{alpha:false});
-  ctx.drawImage(video,0,0,canvas.width,canvas.height);
-  const dataUrl=canvas.toDataURL('image/jpeg',0.78);
-  screenLatestImage=dataUrl;
-  $('screenImagePreview').src=dataUrl;
-  screenFrameStatus('最近画面已在本地更新：'+new Date().toLocaleTimeString()+'；每 3 秒采样一次，不会自动发送。');
- }catch(err){screenFrameStatus('读取当前画面失败：'+err.message)}
- finally{screenFrameBusy=false}
+function clearScreenImage(){
+ screenLatestImage=null;
+ $('screenImagePreview').removeAttribute('src');
+ $('screenImagePreview').hidden=true;
+ $('screenClearBtn').disabled=true;
+ screenFrameStatus('尚未选择截图。');
+ screenStatus('截图已清除。');
 }
-async function startScreenShare(){
- if(!navigator.mediaDevices?.getDisplayMedia){screenStatus('当前浏览器不支持网页屏幕共享。请使用电脑端最新版 Chrome 或 Edge，或选择截图上传。');return}
- try{
-  screenStatus('正在请求屏幕共享权限…');
-  const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:5},audio:false});
-  screenStream=stream;
-  const video=$('screenLiveVideo');video.srcObject=stream;video.hidden=false;
-  $('screenImagePreview').hidden=true;
-  await video.play();
-  $('screenStartBtn').disabled=true;$('screenStopBtn').disabled=false;
-  screenStatus('屏幕共享已开启。你可以切换到课程或网页，AI 不会自动收到画面。');
-  await screenCaptureFrame();
-  screenFrameTimer=setInterval(screenCaptureFrame,3000);
-  stream.getVideoTracks()[0]?.addEventListener('ended',()=>stopScreenShare('系统已结束屏幕共享。'));
- }catch(err){
-  stopScreenShare();
-  screenStatus(err.name==='NotAllowedError'?'你取消或拒绝了屏幕共享授权。':('无法启动屏幕共享：'+err.message));
+function readSharedScreenRecord(id){
+ return new Promise((resolve,reject)=>{
+  const request=indexedDB.open('momo-ai-studio-share-inbox-v1',1);
+  request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('images'))db.createObjectStore('images',{keyPath:'id'})};
+  request.onerror=()=>reject(request.error||new Error('无法打开系统分享暂存区'));
+  request.onsuccess=()=>{
+   const db=request.result;let value=null;
+   try{
+    const tx=db.transaction('images','readwrite'),store=tx.objectStore('images'),get=store.get(id);
+    get.onsuccess=()=>{value=get.result||null;store.delete(id)};
+    get.onerror=()=>{try{tx.abort()}catch{}};
+    tx.oncomplete=()=>{db.close();resolve(value)};
+    tx.onerror=()=>{db.close();reject(tx.error||new Error('读取分享截图失败'))};
+    tx.onabort=()=>{db.close();reject(tx.error||new Error('读取分享截图失败'))};
+   }catch(err){db.close();reject(err)}
+  };
+ });
+}
+function loadSharedScreenImage(){
+ const params=new URLSearchParams(location.search),id=params.get('screen-share'),error=params.get('screen-share-error');
+ if(!id&&!error)return;
+ setWorkspace('screen');
+ if(error){
+  screenStatus(error==='too-large'?'分享的图片超过 12 MB，请从相册重新选择。':'没有收到有效图片，请改用「从相册选择截图」。');
+  history.replaceState({},'',location.pathname);
+  return;
  }
+ readSharedScreenRecord(id).then(async record=>{
+  if(!record?.blob)throw new Error('分享内容已过期或不存在');
+  const file=new File([record.blob],record.name||'shared-screenshot.jpg',{type:record.type||'image/jpeg'});
+  if(file.size>12*1024*1024)throw new Error('截图超过 12 MB');
+  screenSetImage(await fileToDataUrl(file),'已从手机系统分享载入：'+file.name);
+  screenStatus('系统分享的截图已载入。输入问题后点击「分析截图并提问」。');
+ }).catch(err=>{
+  screenStatus('读取系统分享截图失败：'+err.message+'。你可以改用「从相册选择截图」。');
+ }).finally(()=>history.replaceState({},'',location.pathname));
 }
 $('screenUploadBtn').addEventListener('click',()=>$('screenUploadInput').click());
 $('screenUploadInput').addEventListener('change',async()=>{
@@ -1622,26 +1623,28 @@ $('screenUploadInput').addEventListener('change',async()=>{
  if(!file)return;
  if(!file.type.startsWith('image/')){screenStatus('请选择图片文件。');return}
  if(file.size>12*1024*1024){screenStatus('截图不能超过 12 MB，请先压缩图片。');return}
- try{const dataUrl=await fileToDataUrl(file);screenSetImage(dataUrl,'已选择手机截图：'+file.name);screenStatus('截图已载入。填写问题后点击分析即可。')}
- catch(err){screenStatus('读取截图失败：'+err.message)}
+ try{
+  const dataUrl=await fileToDataUrl(file);
+  screenSetImage(dataUrl,'已选择截图：'+file.name);
+  screenStatus('截图已载入。输入问题后点击「分析截图并提问」。');
+ }catch(err){screenStatus('读取截图失败：'+err.message)}
 });
-$('screenStartBtn').addEventListener('click',startScreenShare);
-$('screenStopBtn').addEventListener('click',()=>stopScreenShare());
+$('screenClearBtn').addEventListener('click',clearScreenImage);
+$('screenOpenChatBtn').addEventListener('click',()=>setWorkspace('chat'));
 $('screenAskBtn').addEventListener('click',()=>{
- if(!screenLatestImage){screenStatus('请先选择手机截图，或在电脑端开始屏幕共享。');return}
+ if(!screenLatestImage){screenStatus('请先从相册选择一张手机截图。');return}
  if(requestInProgress){screenStatus('当前 AI 请求仍在进行，请等待完成。');return}
  if($('apiMode').value!=='chat'){screenStatus('请先在连接与模型设置中选择「文字聊天（OpenAI 兼容）」模式。');return}
  const model=selectedModel();if(!model){screenStatus('请先获取并选择支持视觉输入的聊天模型。');return}
  if(state.pendingImages.length){screenStatus('聊天输入区已有待发送图片，请先发送或移除，避免混淆。');return}
  const dataUrl=screenLatestImage;
- state.pendingImages.push({name:'screen-capture.jpg',mimeType:'image/jpeg',dataUrl,base64:dataUrl.split(',')[1]||'',size:Math.floor(dataUrl.length*0.75)});
+ state.pendingImages.push({name:'phone-screen-screenshot.jpg',mimeType:'image/jpeg',dataUrl,base64:dataUrl.split(',')[1]||'',size:Math.floor(dataUrl.length*0.75)});
  renderPendingImages();
- const question=$('screenQuestion').value.trim()||'请解释当前屏幕内容。';
- $('prompt').value='请结合我当前屏幕截图回答：'+question;
+ const question=$('screenQuestion').value.trim()||'请解释当前屏幕截图中的内容。';
+ $('prompt').value='请结合我提供的手机屏幕截图回答：'+question;
  setWorkspace('chat');
  $('chatForm').requestSubmit();
 });
-
 async function startVideoGeneration(){
  if(videoBusy)return;
  const prompt=$('videoPrompt').value.trim();if(!prompt){videoStatus('请先填写视频提示词。');return}
@@ -1677,6 +1680,7 @@ $('videoGenerateBtn').addEventListener('click',startVideoGeneration);
 ['videoBaseUrl','videoAspect','videoResolution','videoDuration','videoRememberKey'].forEach(id=>$(id).addEventListener('change',saveVideoSettings));
 $('videoApiKey').addEventListener('change',saveVideoSettings);
 restoreVideoSettings();renderVideoHistory();
+loadSharedScreenImage();
 
 </script><script>
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
