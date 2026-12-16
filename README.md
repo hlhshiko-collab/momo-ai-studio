@@ -5,11 +5,11 @@
 - 当前支持配置 Grsai（主服务商）与 Momo API（备用服务商），可在「连接与模型设置」中切换。
 - Grsai 国内直连节点：`https://grsai.dakka.com.cn`；全球节点：`https://grsaiapi.com`。
 - 两家服务商的 API Key 独立保存在当前设备 localStorage，不写入 GitHub、设置导出或资料备份。
-- 切换服务商会切换对应 API 地址与 Key；模型缓存按服务商和调用模式隔离。
+- 切换服务商会切换对应 API 地址与 Key；模型缓存按服务商和调用模式隔离。Grsai 模型列表会尝试 OpenAI 兼容 `GET /v1/models`，若当前账号或节点未开放该路由，可手动填写模型 ID。
 - v18.0 是多服务商基础层。视频工作区目前仍保留既有独立 Grsai 配置；图片生成与视频统一路由将在后续阶段迁移，不应将本阶段视为全部功能迁移完成。
 
 
-这是一个个人使用的静态 PWA，默认直接从浏览器请求墨墨 API，适合部署到 GitHub Pages 后安装到 Android Chrome 主屏幕。
+这是一个个人使用的静态 PWA，支持 Grsai 与 Momo API 双服务商配置，浏览器直接请求所选服务商，适合部署到 GitHub Pages 后安装到 Android Chrome 主屏幕。
 
 ## 按 New API 官方路由调用
 
