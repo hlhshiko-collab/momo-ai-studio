@@ -273,7 +273,8 @@ body.screen-view #clearBtn{display:none}
 .msg-body .md-hr{border:0;border-top:1px solid #e7ebf2;margin:16px 0}.msg-body strong{font-weight:780;color:#26334c}
 .msg-body a{color:#4968bf;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
 @media(max-width:620px){.msg{max-width:100%;padding:14px;border-radius:16px}.msg.user{max-width:91%}.msg-body{font-size:14.5px;line-height:1.78}.msg-body .md-paragraph{margin-bottom:11px}.msg-body .md-heading{margin-top:16px}.msg-body .md-list{padding-left:1.3em;margin-bottom:12px}.msg-body .md-list li{margin:4px 0}.msg-body .md-code{font-size:12px;padding:10px}}
-</style></head>
+</style><link rel="stylesheet" href="./chat-render.css">
+</head>
 <body><main class="app">
 <header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub">文字对话 · 图片生成 · WAN 3.0 视频创作 · 手机截图助手 <span class="build-version">v18.1 聊天迁移</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
 <nav class="workspace-nav" aria-label="创作工作区"><button class="secondary" id="chatViewBtn" type="button" aria-current="page">文字 / 图片</button><button class="secondary" id="videoViewBtn" type="button">视频创作</button><button class="secondary" id="screenViewBtn" type="button">屏幕助手</button></nav>
@@ -376,6 +377,7 @@ body.screen-view #clearBtn{display:none}
  <img id="lightboxImage" alt="图片预览">
  <div class="lightbox-actions"><button class="secondary" id="lightboxDownload" type="button">下载图片</button><button class="secondary" id="lightboxCloseBottom" type="button">关闭</button></div>
 </div>
+<script src="./chat-render.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const state={messages:[],modelIds:[],pendingImages:[],pendingFiles:[]};
@@ -548,7 +550,7 @@ function extractMessages(){
   const body=el.querySelector('.msg-body')||Array.from(el.children).find(x=>x.classList.contains('msg-body'))||el.querySelector('div:last-child');
   if(body){
    if(!el.dataset.messageId)el.dataset.messageId=makeMessageId();
-   out.push({id:el.dataset.messageId,createdAt:Number(el.dataset.createdAt)||Date.now(),role,content:body.textContent||''});
+   out.push({id:el.dataset.messageId,createdAt:Number(el.dataset.createdAt)||Date.now(),role,content:body.dataset.rawContent??body._rawContent??body.textContent??''});
   }
  });
  return out.slice(-100);
@@ -698,7 +700,7 @@ function toggleFavorite(messageEl,button){
  if(existing){favorites=favorites.filter(x=>x!==existing);updateFavoriteButton(button,false);}
  else{
   const body=messageEl.querySelector('.msg-body');if(!body)return;
-  favorites.unshift({id:'f_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),sessionId:session.id,sessionTitle:session.title||'新会话',messageId,role:messageEl.classList.contains('user')?'user':'assistant',content:body.textContent||'',createdAt:Date.now()});
+  favorites.unshift({id:'f_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7),sessionId:session.id,sessionTitle:session.title||'新会话',messageId,role:messageEl.classList.contains('user')?'user':'assistant',content:body.dataset.rawContent??body._rawContent??body.textContent??'',createdAt:Date.now()});
   favorites=favorites.slice(0,500);updateFavoriteButton(button,true);
  }
  persistFavorites();renderFavoriteList();
@@ -862,7 +864,7 @@ function explainApiError(message){
 }
 async function copyMessageText(messageEl,button){
  const body=messageEl.querySelector('.msg-body');
- const content=body?.textContent||'';
+ const content=body?.dataset.rawContent??body?._rawContent??body?.textContent??'';
  if(!content.trim()){button.textContent='暂无文字';return}
  let copied=false;
  try{
@@ -892,7 +894,8 @@ function addMessage(role,content='',meta={}){
  updateFavoriteButton(favoriteBtn,isFavorite(activeSessionId,el.dataset.messageId));
  const tools=document.createElement('div');tools.className='msg-tools';
  tools.append(favoriteBtn);label.append(tools);
- const body=document.createElement('div');body.className='msg-body';body.textContent=content;
+ const body=document.createElement('div');body.className='msg-body';
+ if(role==='assistant')renderAssistantMarkdown(body,content);else{body.textContent=content;body._rawContent=content;body.dataset.rawContent=content}
  el.append(label,body);
  if(role==='assistant'){
   const actions=document.createElement('div');actions.className='msg-actions';
@@ -1557,6 +1560,7 @@ $('chatForm').addEventListener('submit',async e=>{
    if(!finished&&buffer.trim())processEvent(buffer);
   }
   if(!answer)throw new Error('请求已发出但没有收到文本。若错误为 503 No available channel，通常需要服务商检查模型渠道/分组；网页无法自行修复服务端渠道。');
+  renderAssistantMarkdown(answerEl,answer);
   state.messages.push({role:'user',content:historyUserText},{role:'assistant',content:answer});saveHistory();
   if(referenceImages.length)clearPendingImages();
   finishProgress(tracker,true,'已接收完整回复，共 '+answer.length.toLocaleString()+' 个字符。');status('回答完成。当前模型：'+model);
