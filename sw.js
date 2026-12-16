@@ -1,5 +1,5 @@
-const CACHE='momo-ai-studio-v18.1-chat';
-const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg'];
+const CACHE='momo-ai-studio-v18.1.1-chat-ui';
+const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./chat-render.js','./chat-render.css'];
 const INDEX_CACHE_KEY=new URL('./index.html',self.registration.scope).toString();
 
 const SHARE_TARGET_PATH=new URL('./share-target/',self.registration.scope).pathname;
