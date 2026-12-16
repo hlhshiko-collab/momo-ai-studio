@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "AI Studio · 墨墨 API",
+  "name": "AI Studio · 多服务商",
   "short_name": "AI Studio",
-  "description": "个人使用的墨墨 API 文字聊天、Gemini 图片生成、视频创作与手机屏幕截图问答工具",
+  "description": "个人使用的 AI 多服务商文字聊天、图片生成、视频创作与手机屏幕截图问答工具",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
