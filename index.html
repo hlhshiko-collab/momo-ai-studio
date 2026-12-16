@@ -285,6 +285,7 @@ body.screen-view #clearBtn{display:none}
 <div class="field wide"><label for="modelSelect">模型列表（文字模式读取 /v1/models；Gemini 模式读取 /v1beta/models）</label><select id="modelSelect"><option value="">请先获取模型列表，或在下方手动填写</option></select></div>
 <div class="field wide"><label for="manualModel">手动模型 ID（可选；填写后优先使用）</label><input id="manualModel" placeholder="例如：服务商模型列表中返回的 id"><div class="hint">建议优先使用模型列表返回的 id。模型名称是否可用由服务商账户、分组和渠道决定。</div></div>
 <div class="field"><label for="temperature">Temperature</label><input id="temperature" type="number" min="0" max="2" step="0.1" value="0.7"></div>
+<div class="field"><label for="reasoningEffort">推理强度（GPT-6.3 Astra）</label><select id="reasoningEffort"><option value="low">Low · 快速</option><option value="medium" selected>Medium · 均衡</option><option value="high">High · 深度</option><option value="xhigh">Extra High · 更深入</option><option value="max">Max · 最大推理</option></select><div class="hint">仅当模型 ID 为 gpt-6.3-astra 时发送；其他模型忽略此项。</div></div>
 <div class="field"><label for="maxTokens">最大输出 Token（可选）</label><input id="maxTokens" type="number" min="1" step="1" placeholder="留空使用默认值"></div>
 <div class="field wide"><label for="systemPrompt">系统提示词（可选）</label><input id="systemPrompt" placeholder="例如：请用简体中文回答，条理清晰。"></div>
 </div>
@@ -365,9 +366,9 @@ let requestInProgress=false;
 // 自动保存页面设置和最近对话；API Key 默认不保存，勾选后才写入本机浏览器存储。
 const SAVE_KEY='momo_api_chat_v5_settings';
 const CHAT_KEY='momo_api_chat_v5_history';
-const CONFIG_FIELDS=['baseUrl','apiMode','aspectRatio','imageSize','modelSelect','manualModel','temperature','maxTokens','systemPrompt'];
+const CONFIG_FIELDS=['baseUrl','apiMode','aspectRatio','imageSize','modelSelect','manualModel','temperature','reasoningEffort','maxTokens','systemPrompt'];
 // API 地址与 Key 为全局设置；调用模式、模型和生成参数按会话独立保存。
-const SESSION_CONFIG_FIELDS=['apiMode','aspectRatio','imageSize','temperature','maxTokens','systemPrompt'];
+const SESSION_CONFIG_FIELDS=['apiMode','aspectRatio','imageSize','temperature','reasoningEffort','maxTokens','systemPrompt'];
 function safeStoreGet(key){try{return localStorage.getItem(key)}catch(e){return null}}
 function safeStoreSet(key,value){try{localStorage.setItem(key,value);return true}catch(e){return false}}
 function saveSettings(){
@@ -1352,7 +1353,12 @@ $('chatForm').addEventListener('submit',async e=>{
  const answerEl=addMessage('assistant','');let answer='';
  try{
   const payload={model,messages:outgoing,stream:true};
-  const temp=Number($('temperature').value);if(Number.isFinite(temp)&&temp>=0&&temp<=2)payload.temperature=temp;
+  const isAstra=/^gpt-6\.3-astra(?:$|[-:])/i.test(model);
+  if(isAstra){
+   payload.reasoning_effort=$('reasoningEffort').value||'medium';
+  }else{
+   const temp=Number($('temperature').value);if(Number.isFinite(temp)&&temp>=0&&temp<=2)payload.temperature=temp;
+  }
   const max=Number($('maxTokens').value);if($('maxTokens').value.trim()&&Number.isInteger(max)&&max>0)payload.max_tokens=max;
   status('正在调用模型：'+model);
   updateProgress(tracker,'请求已发送，等待模型首段回复…');
