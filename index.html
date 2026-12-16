@@ -446,8 +446,8 @@ function saveSettings(){
  // 保留按协议分别记住的模型选择，避免切换模式后覆盖其他模式的模型偏好。
  cfg.modelsByMode=previous.modelsByMode||{};
  cfg.modelListsByMode=previous.modelListsByMode||{};
- cfg.rememberKey=$('rememberKey').checked;
- cfg.apiKey=cfg.rememberKey?$('apiKey').value:'';
+ // v18.0：API Key 仅保存在独立的本机服务商配置中，不进入通用设置或导出。
+ cfg.rememberKey=false;cfg.apiKey='';
  const ok=safeStoreSet(SAVE_KEY,JSON.stringify(cfg));
  if(!ok)$('saveNote').textContent='当前浏览器限制了本地存储，设置可能无法跨次打开保留。';
 }
@@ -456,8 +456,7 @@ function restoreSettings(){
   const raw=safeStoreGet(SAVE_KEY);if(!raw)return;
   const cfg=JSON.parse(raw);
   CONFIG_FIELDS.forEach(id=>{const el=$(id);if(el&&typeof cfg[id]==='string')el.value=cfg[id]});
-  $('rememberKey').checked=cfg.rememberKey===true;
-  if(cfg.rememberKey&&typeof cfg.apiKey==='string')$('apiKey').value=cfg.apiKey;
+  // 旧版 API Key 由 initProviderSettings() 单独迁移到 Momo 本机配置。
  }catch(e){}
 }
 const SESSION_KEY='momo_ai_studio_sessions_v15';
@@ -780,8 +779,7 @@ CONFIG_FIELDS.forEach(id=>{const el=$(id);if(el)el.addEventListener('change',sav
 SESSION_CONFIG_FIELDS.filter(id=>id!=='apiMode').forEach(id=>{const el=$(id);if(el){el.addEventListener('change',()=>saveActiveSessionConfig());if(['temperature','maxTokens','systemPrompt'].includes(id))el.addEventListener('input',()=>saveActiveSessionConfig())}});
 $('modelSelect').addEventListener('change',()=>{rememberModelForMode();updateChatContext()});
 $('manualModel').addEventListener('input',()=>{rememberModelForMode();updateChatContext()});
-$('rememberKey').addEventListener('change',saveSettings);
-$('apiKey').addEventListener('input',saveSettings);
+$('apiKey').addEventListener('input',()=>{if(providerConfig)providerConfig.profiles[providerConfig.active].apiKey=$('apiKey').value});
 window.addEventListener('beforeunload',()=>saveActiveSessionConfig({captureModel:true,persist:true}));
 
 function cleanBase(){
@@ -930,14 +928,14 @@ function rememberModelForMode(mode=$('apiMode').value){
  const cfg=readSavedSettings();cfg.modelsByMode=cfg.modelsByMode||{};
  const manual=$('manualModel').value.trim();
  const id=manual||$('modelSelect').value.trim();
- if(id)cfg.modelsByMode[mode]={id,manual:!!manual};
+ if(id)cfg.modelsByMode[modelListCacheKey(mode)]={id,manual:!!manual};
  safeStoreSet(SAVE_KEY,JSON.stringify(cfg));
  saveActiveSessionConfig({captureModel:true,mode,persist:true});
 }
 function populateModelOptions(mode, ids){
  const sel=$('modelSelect');
  const session=sessions.find(x=>x.id===activeSessionId);
- const saved=session?.config?.modelChoices?.[mode]||readSavedSettings().modelsByMode?.[mode];
+ const saved=readSavedSettings().modelsByMode?.[modelListCacheKey(mode)]||session?.config?.modelChoices?.[mode];
  sel.replaceChildren();
  if(!Array.isArray(ids)||!ids.length){
   sel.add(new Option('该模式暂无可用模型列表',''));
@@ -1483,8 +1481,7 @@ $('importSettingsFile').addEventListener('change',async()=>{
    const el=$(id);
    if(el&&typeof settings[id]==='string')el.value=settings[id];
   });
-  if(typeof settings.rememberKey==='boolean')$('rememberKey').checked=settings.rememberKey;
-  if(typeof settings.apiKey==='string'&&settings.apiKey)$('apiKey').value=settings.apiKey;
+  // API Key 不允许通过设置备份导入；请在服务商配置中手动填写。
   CONFIG_FIELDS.forEach(id=>{
    const el=$(id);if(el)el.dispatchEvent(new Event('change',{bubbles:true}));
   });
