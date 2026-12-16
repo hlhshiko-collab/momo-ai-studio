@@ -36,6 +36,14 @@
 不要把真实 API Key 写入 `index.html`、README 或截图中。
 
 
+## GPT-6.3 Astra（v17.1）
+- 文字聊天调用使用现有 OpenAI 兼容接口：`POST /v1/chat/completions`。
+- 模型 ID：`gpt-6.3-astra`。如果 `GET /v1/models` 没有返回该模型，可在「手动模型 ID」中填写；手动填写只指定请求模型名，不会自动为 New API 创建上游渠道。
+- 选择该模型后，页面会发送 `reasoning_effort`，支持 `low`、`medium`、`high`、`xhigh`、`max`；Temperature 会自动省略，避免把通用采样参数传给推理模型。
+- 其他模型仍沿用原来的 Temperature 设置。推理强度设置会按会话保存。
+- 图片输入沿用 Chat Completions 的 `image_url` 多模态消息格式；是否可用取决于墨墨 API 对应模型渠道是否开放视觉输入。
+- 重要：网页端兼容不等于服务商已接入。若出现模型不存在、无可用渠道、403 或 503，需要在墨墨 API / New API 管理端确认已配置该模型的上游渠道、模型映射、分组和 Key 权限。不要把 OpenAI 官方 API Key 粘贴到第三方站点，除非你明确知道该服务商的安全与计费安排。
+
 ## 图片修改
 - 在聊天输入区点击“上传要修改的图片”，选择一张或多张图片后，页面会自动切换到 Gemini 原生模式。
 - 输入修改要求并发送，网页会把文本和图片一起提交到 Gemini `generateContent`，用于在原图基础上增删内容、调整风格或修改细节。
