@@ -11,6 +11,14 @@
 
 这是一个个人使用的静态 PWA，支持 Grsai 与 Momo API 双服务商配置，浏览器直接请求所选服务商，适合部署到 GitHub Pages 后安装到 Android Chrome 主屏幕。
 
+## v18.1 Grsai 文字聊天与图片识别
+
+- Grsai 使用官方 OpenAI-compatible `POST /v1/chat/completions`，保留流式响应，并兼容 JSON 响应兜底。
+- Grsai 图片识别沿用 OpenAI Chat Completions 多模态 `messages[].content` 数组和 `image_url` 格式；需要选择支持视觉输入的模型。
+- Grsai 当前阶段固定使用 Chat Completions 模式；Gemini 原生模式和 OpenAI 图片生成模式暂时只对 Momo 开放，避免误走尚未迁移的接口。
+- PDF/文本附件的 Gemini 原生分析暂时保留在 Momo；Grsai 的文件能力后续阶段再接入。
+- Grsai 模型列表会尝试 `GET /v1/models`；若账户或节点未开放模型列表，请从 Grsai 模型目录确认模型 ID 后手动填写。模型可用性仍取决于账户权限和服务端渠道。
+
 ## 按 New API 官方路由调用
 
 - OpenAI 兼容模型列表：`GET /v1/models`，Bearer Token，读取 `data[].id`。
