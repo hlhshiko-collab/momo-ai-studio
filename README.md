@@ -11,6 +11,12 @@
 
 这是一个个人使用的静态 PWA，支持 Grsai 与 Momo API 双服务商配置，浏览器直接请求所选服务商，适合部署到 GitHub Pages 后安装到 Android Chrome 主屏幕。
 
+## v18.1.1 聊天显示优化
+
+- AI 回复支持常见 Markdown 排版：标题、加粗、斜体、引用、列表、行内代码和代码块。
+- Markdown 渲染器使用独立 `chat-render.js` 与 `chat-render.css`，通过 DOM 节点和 `textContent` 渲染，不将模型输出直接作为 HTML 执行。
+- 消息历史、收藏和复制保留原始文本，页面只负责美化显示。
+
 ## v18.1 Grsai 文字聊天与图片识别
 
 - Grsai 使用官方 OpenAI-compatible `POST /v1/chat/completions`，保留流式响应，并兼容 JSON 响应兜底。
