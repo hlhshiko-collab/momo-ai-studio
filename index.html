@@ -258,7 +258,7 @@ body.screen-view #clearBtn{display:none}
 @media(max-width:620px){.screen-card{padding:12px}.screen-controls button{flex:1 1 42%}.screen-preview{max-height:58vh}}
 </style></head>
 <body><main class="app">
-<header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub">文字对话 · 图片生成 · WAN 3.0 视频创作 · 手机截图助手 <span class="build-version">v18.0 多服务商</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
+<header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub">文字对话 · 图片生成 · WAN 3.0 视频创作 · 手机截图助手 <span class="build-version">v18.1 聊天迁移</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
 <nav class="workspace-nav" aria-label="创作工作区"><button class="secondary" id="chatViewBtn" type="button" aria-current="page">文字 / 图片</button><button class="secondary" id="videoViewBtn" type="button">视频创作</button><button class="secondary" id="screenViewBtn" type="button">屏幕助手</button></nav>
 <div class="session-backdrop" id="sessionBackdrop"></div><aside class="session-drawer" id="sessionDrawer" aria-label="会话与资料管理"><div class="session-drawer-head"><strong>会话与资料管理</strong><button class="secondary" id="sessionCloseBtn" type="button">关闭</button></div><button id="newSessionBtn" type="button" class="session-new-btn">＋ 新建会话</button><input id="sessionSearch" class="session-search" type="search" placeholder="搜索所有会话和消息…" autocomplete="off"><div class="session-tools"><button class="secondary" id="archivedViewBtn" type="button">查看归档</button><button class="secondary" id="favoritesViewBtn" type="button">收藏夹</button></div><div id="sessionList" class="session-list"></div><div id="favoriteList" class="favorite-list" hidden></div><div class="session-data-tools"><div class="export-controls"><select id="sessionExportFormat" aria-label="导出格式"><option value="md">Markdown</option><option value="txt">TXT 文本</option></select><button class="secondary" id="exportCurrentBtn" type="button">导出当前</button><button class="secondary" id="exportAllBtn" type="button">导出全部</button></div><div class="backup-controls"><button class="secondary" id="backupDataBtn" type="button">备份所有资料</button><button class="secondary" id="restoreDataBtn" type="button">恢复资料备份</button><input id="restoreDataFile" type="file" accept=".json,application/json" hidden></div></div><div class="session-drawer-foot">记录保存在当前浏览器。资料备份不包含 API Key；图片文件与生成图片不会写入备份，请单独下载保存。</div></aside><section class="panel settings-panel">
 <details class="settings-details" id="settingsDetails" open>
@@ -406,6 +406,15 @@ function updateKeyUsageProviderUI(){
  $('keyUsageSubtitle').textContent=grsai?'查询当前 Grsai API Key 的可用积分':'查询当前 Momo API Key 的已用额度与剩余额度';
  $('momoQuotaConfig').hidden=grsai;
 }
+function applyProviderProtocolUI(){
+ const grsai=providerId()==='grsai',select=$('apiMode');
+ ['v1beta','v1','images'].forEach(value=>{
+  const option=Array.from(select.options).find(item=>item.value===value);
+  if(option)option.disabled=grsai;
+ });
+ if(grsai&&select.value!=='chat')select.value='chat';
+ refreshModeGuidance();
+}
 function loadProviderProfile(id){
  if(!providerConfig)return;
  providerConfig.active=id==='momo'?'momo':'grsai';
@@ -416,6 +425,7 @@ function loadProviderProfile(id){
  $('grsaiNode').value=p.node==='global'?'global':'china';
  $('grsaiNodeField').hidden=providerConfig.active!=='grsai';
  persistProviderConfig();
+ applyProviderProtocolUI();
  updateChatContext();updateKeyUsageProviderUI();
 }
 function initProviderSettings(){
@@ -893,7 +903,7 @@ function selectedModel(){
  return manual||$('modelSelect').value.trim();
 }
 function modeDisplayName(mode=$('apiMode').value){
- return ({chat:'文字聊天',v1beta:'Gemini 原生',v1:'Gemini 兼容',images:'OpenAI 图片接口'})[mode]||'未知模式';
+ return ({chat:providerId()==='grsai'?'Grsai 文字 / 视觉聊天':'文字聊天',v1beta:'Gemini 原生',v1:'Gemini 兼容',images:'OpenAI 图片接口'})[mode]||'未知模式';
 }
 function updateChatContext(){
  const mode=$('apiMode')?.value||'chat',model=selectedModel()||'尚未选择模型';
@@ -907,7 +917,9 @@ function refreshModeGuidance(){
  if(!button||!hint)return;
  if(mode==='chat'){
   button.textContent='＋ 上传图片识别';
-  hint.textContent='文字聊天模式：图片将与问题一起发送，需选择支持视觉输入的模型。PDF 和文本文件请使用 Gemini 模式。';
+  hint.textContent=providerId()==='grsai'
+   ?'Grsai OpenAI 兼容聊天：图片将以 image_url 随问题发送；需选择支持视觉输入的模型。PDF/文本附件将在后续阶段接入。'
+   :'文字聊天模式：图片将与问题一起发送，需选择支持视觉输入的模型。PDF 和文本文件请使用 Gemini 模式。';
  }else if(mode==='v1beta'||mode==='v1'){
   button.textContent='＋ 上传参考图';
   hint.textContent='Gemini 模式：上传参考图可进行识图、图片修改或生成；PDF 和文本文件也可一起分析。';
@@ -924,6 +936,7 @@ function setRequestBusy(value){
 function providerId(){return providerConfig?.active||'momo'}
 function modelListCacheKey(mode){return providerId()+'::'+mode}
 function modelListUrl(mode=$('apiMode').value){
+ if(providerId()==='grsai')return base()+'/models';
  const isGemini=(mode==='v1beta'||mode==='v1');
  return isGemini?originBase()+'/v1beta/models':base()+'/models';
 }
@@ -1431,7 +1444,10 @@ $('chatForm').addEventListener('submit',async e=>{
  const mode=$('apiMode').value;
  const referenceImages=state.pendingImages.slice();
  const pendingFiles=state.pendingFiles.slice();
- if(pendingFiles.length&&!['v1beta','v1'].includes(mode)){status('PDF 和文本文件目前请切换到 Gemini 原生模式处理；图片则可以在支持视觉输入的文字模型中直接识别。');return}
+ if(pendingFiles.length&&!['v1beta','v1'].includes(mode)){
+  status(providerId()==='grsai'?'Grsai v18.1 暂支持文字聊天与图片识别；PDF 和文本附件暂未迁移，请先移除附件。':'PDF 和文本文件目前请切换到 Gemini 原生模式处理；图片则可以在支持视觉输入的文字模型中直接识别。');
+  return;
+ }
  if(pendingFiles.length&&!referenceImages.length){
   setRequestBusy(true);
   addMessage('user','[文件提问] '+text+'（附件：'+pendingFiles.map(file=>file.name).join('、')+'）');
@@ -1480,26 +1496,48 @@ $('chatForm').addEventListener('submit',async e=>{
   const max=Number($('maxTokens').value);if($('maxTokens').value.trim()&&Number.isInteger(max)&&max>0)payload.max_tokens=max;
   status('正在调用模型：'+model);
   updateProgress(tracker,'请求已发送，等待模型首段回复…');
-  const res=await apiFetch(endpoint,{method:'POST',headers:{...h,'Accept':'text/event-stream'},body:JSON.stringify(payload)});
-  if(!res.body)throw new Error('浏览器未提供流式响应读取能力。');
-  const reader=res.body.getReader(),decoder=new TextDecoder();let buffer='',finished=false;
-  while(!finished){
-   const {value,done}=await reader.read();if(done)break;
-   buffer+=decoder.decode(value,{stream:true}).replace(/\r\n/g,'\n');
-   let cut;
-   while((cut=buffer.indexOf('\n\n'))!==-1){
-    const event=buffer.slice(0,cut);buffer=buffer.slice(cut+2);
+  const res=await apiFetch(endpoint,{method:'POST',headers:{...h,'Accept':'text/event-stream, application/json'},body:JSON.stringify(payload)});
+  const contentType=(res.headers.get('content-type')||'').toLowerCase();
+  const appendDelta=delta=>{
+   let piece='';
+   if(typeof delta==='string')piece=delta;
+   else if(Array.isArray(delta))piece=delta.map(part=>typeof part==='string'?part:(typeof part?.text==='string'?part.text:'')).join('');
+   else if(delta&&typeof delta==='object'&&typeof delta.text==='string')piece=delta.text;
+   if(piece){
+    answer+=piece;answerEl.textContent=answer;
+    updateProgress(tracker,'AI 正在回复，已接收 '+answer.length.toLocaleString()+' 个字符…');
+    tracker.time.textContent='已耗时 '+formatElapsed(performance.now()-tracker.started);
+    answerEl.scrollIntoView({block:'end'});
+   }
+  };
+  if(contentType.includes('application/json')){
+   const data=await res.json();
+   if(data?.error)throw new Error(data.error.message||JSON.stringify(data.error));
+   appendDelta(data?.choices?.[0]?.message?.content);
+  }else{
+   if(!res.body)throw new Error('浏览器未提供流式响应读取能力。');
+   const reader=res.body.getReader(),decoder=new TextDecoder();let buffer='',finished=false;
+   const processEvent=event=>{
     for(const line of event.split('\n')){
      if(!line.startsWith('data:'))continue;
-     const raw=line.slice(5).trim();if(!raw)continue;if(raw==='[DONE]'){finished=true;break}
+     const raw=line.slice(5).trim();if(!raw)continue;
+     if(raw==='[DONE]'){finished=true;break}
      let chunk;try{chunk=JSON.parse(raw)}catch{continue}
      if(chunk.error)throw new Error(chunk.error.message||JSON.stringify(chunk.error));
-     const delta=chunk?.choices?.[0]?.delta?.content;
-     if(typeof delta==='string'){answer+=delta;answerEl.textContent=answer;updateProgress(tracker,'AI 正在回复，已接收 '+answer.length.toLocaleString()+' 个字符…');tracker.time.textContent='已耗时 '+formatElapsed(performance.now()-tracker.started);answerEl.scrollIntoView({block:'end'});}
-     else if(Array.isArray(delta)){for(const part of delta){if(part.type==='text'&&typeof part.text==='string')answer+=part.text}answerEl.textContent=answer;updateProgress(tracker,'AI 正在回复，已接收 '+answer.length.toLocaleString()+' 个字符…');}
+     appendDelta(chunk?.choices?.[0]?.delta?.content);
     }
-    if(finished)break;
+   };
+   while(!finished){
+    const {value,done}=await reader.read();
+    if(done)break;
+    buffer+=decoder.decode(value,{stream:true}).replace(/\r\n/g,'\n');
+    let cut;
+    while((cut=buffer.indexOf('\n\n'))!==-1){
+     const event=buffer.slice(0,cut);buffer=buffer.slice(cut+2);processEvent(event);
+     if(finished)break;
+    }
    }
+   if(!finished&&buffer.trim())processEvent(buffer);
   }
   if(!answer)throw new Error('请求已发出但没有收到文本。若错误为 503 No available channel，通常需要服务商检查模型渠道/分组；网页无法自行修复服务端渠道。');
   state.messages.push({role:'user',content:historyUserText},{role:'assistant',content:answer});saveHistory();
@@ -1546,8 +1584,12 @@ $('importSettingsFile').addEventListener('change',async()=>{
 });
 
 $('apiMode').addEventListener('change',()=>{
+ if(providerId()==='grsai'&&$('apiMode').value!=='chat'){
+  $('apiMode').value='chat';
+  status('Grsai v18.1 使用 OpenAI 兼容聊天接口；图片识别也在此模式中进行。');
+ }
  const mode=$('apiMode').value;saveSettings();saveActiveSessionConfig({captureModel:false});refreshModeGuidance();updateChatContext();
- if(mode==='chat')status('文字聊天：POST '+base()+'/chat/completions；模型列表：GET '+base()+'/models');
+ if(mode==='chat')status((providerId()==='grsai'?'Grsai 文字 / 视觉聊天':'文字聊天')+'：POST '+base()+'/chat/completions；模型列表：GET '+base()+'/models');
  else if(mode==='images')status('OpenAI 图片接口：POST '+base()+'/images/generations。New API 文档参数主要对应 DALL·E / GPT Image，不建议用来调用 Nano Banana。');
  else status('Gemini 图片生成：POST '+originBase()+'/'+mode+'/models/{model}:generateContent；Gemini 模型列表使用 GET '+originBase()+'/v1beta/models。');
  activateModeModels(mode,{autoFetch:true,quiet:false});
