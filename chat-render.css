@@ -1,0 +1,16 @@
+/* v18.1.1 chat bubble and Markdown styles */
+.msg{max-width:min(94%,820px);padding:15px 17px;border-radius:18px;box-shadow:0 5px 20px rgba(28,42,72,.055)}
+.msg.assistant{background:linear-gradient(180deg,#fff 0%,#fbfcff 100%);border:1px solid #e5eaf3;border-bottom-left-radius:7px}
+.msg.user{max-width:88%;background:linear-gradient(135deg,#edf2ff,#e6edff);border:1px solid #dce5fb;color:#26375e;border-bottom-right-radius:7px;box-shadow:0 4px 14px rgba(65,91,165,.07)}
+.msg .role{font-size:11px;letter-spacing:.02em;color:#7a869c;margin-bottom:10px}
+.msg-body{font-size:15px;line-height:1.82;letter-spacing:.005em;overflow-wrap:anywhere;word-break:normal}
+.msg-body>:first-child{margin-top:0!important}.msg-body>:last-child{margin-bottom:0!important}
+.msg-body .md-paragraph{margin:0 0 13px}
+.msg-body .md-heading{font-weight:780;line-height:1.45;color:#26334c;margin:19px 0 9px;letter-spacing:0}
+.msg-body h1.md-heading{font-size:1.28em}.msg-body h2.md-heading{font-size:1.18em}.msg-body h3.md-heading{font-size:1.08em}
+.msg-body .md-list{margin:5px 0 15px;padding-left:1.45em}.msg-body .md-list li{padding-left:3px;margin:5px 0;line-height:1.72}
+.msg-body .md-quote{margin:8px 0 15px;padding:9px 12px;border-left:3px solid #8ea4e8;background:#f4f6fc;border-radius:0 10px 10px 0;color:#53617b}.msg-body .md-quote p{margin:3px 0}
+.msg-body .md-code{margin:10px 0 15px;padding:12px 13px;border:1px solid #e5eaf2;border-radius:12px;background:#f5f7fb;overflow:auto;font:13px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}
+.msg-body .md-inline-code{padding:2px 5px;border-radius:5px;background:#eef1f7;color:#475879;font:.9em ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.msg-body .md-hr{border:0;border-top:1px solid #e7ebf2;margin:16px 0}.msg-body strong{font-weight:780;color:#26334c}
+@media(max-width:620px){.msg{max-width:100%;padding:14px;border-radius:16px}.msg.user{max-width:91%}.msg-body{font-size:14.5px;line-height:1.78}.msg-body .md-paragraph{margin-bottom:11px}.msg-body .md-heading{margin-top:16px}.msg-body .md-list{padding-left:1.3em;margin-bottom:12px}.msg-body .md-list li{margin:4px 0}.msg-body .md-code{font-size:12px;padding:10px}}
