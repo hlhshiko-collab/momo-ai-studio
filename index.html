@@ -270,8 +270,8 @@ body.screen-view #clearBtn{display:none}
  <div class="field wide"><label for="baseUrl">当前服务商 API Base URL</label><input id="baseUrl" value="https://api.momoapi.icu/v1" placeholder="https://你的API域名/v1" autocomplete="url"><div class="hint">填写 https://api.momoapi.icu 或 https://api.momoapi.icu/v1 均可；不要填写具体接口路径。网页会分别拼接 OpenAI 兼容路径和 Gemini 原生路径。</div></div>
 <div class="field wide"><label for="apiKey">当前服务商 API Key</label><input id="apiKey" type="password" placeholder="粘贴当前服务商 API Key" autocomplete="off"><div class="hint">API Key 仅保存在本机浏览器 localStorage，不进入 GitHub、资料备份或设置导出文件。请勿在公共设备使用。</div></div>
 <div class="field wide key-usage-panel">
- <div class="key-usage-head"><div><strong>Key 用量管理</strong><span>查询当前 API Key 的已用额度与剩余额度</span></div><button id="queryKeyUsageBtn" class="secondary" type="button">查询用量</button></div>
- <div class="quota-manual-config">
+ <div class="key-usage-head"><div><strong id="keyUsageTitle">Key 用量管理</strong><span id="keyUsageSubtitle">查询当前 API Key 的已用额度与剩余额度</span></div><button id="queryKeyUsageBtn" class="secondary" type="button">刷新用量</button></div>
+ <div class="quota-manual-config" id="momoQuotaConfig">
   <div class="quota-manual-title">人民币额度校准</div>
   <div class="quota-manual-fields">
    <label>该 Key 后台显示的总额度（RMB）<input id="keyTotalRmbInput" type="number" min="0.01" step="0.01" inputmode="decimal" value="5.00"></label>
@@ -400,6 +400,12 @@ function saveProviderProfile(){
  }
  persistProviderConfig();
 }
+function updateKeyUsageProviderUI(){
+ const grsai=providerId()==='grsai';
+ $('keyUsageTitle').textContent=grsai?'Grsai 积分余额':'Key 用量管理';
+ $('keyUsageSubtitle').textContent=grsai?'查询当前 Grsai API Key 的可用积分':'查询当前 Momo API Key 的已用额度与剩余额度';
+ $('momoQuotaConfig').hidden=grsai;
+}
 function loadProviderProfile(id){
  if(!providerConfig)return;
  providerConfig.active=id==='momo'?'momo':'grsai';
@@ -410,7 +416,7 @@ function loadProviderProfile(id){
  $('grsaiNode').value=p.node==='global'?'global':'china';
  $('grsaiNodeField').hidden=providerConfig.active!=='grsai';
  persistProviderConfig();
- updateChatContext();
+ updateChatContext();updateKeyUsageProviderUI();
 }
 function initProviderSettings(){
  providerConfig=readProviderConfig();
@@ -1273,8 +1279,39 @@ async function queryKeyUsage(){
  if(!key){$('keyUsageResult').textContent='请先填写 API Key。';status('请先填写 API Key，再查询 Key 用量。');return}
  button.disabled=true;button.textContent='查询中…';$('keyUsageResult').textContent='正在查询当前 Key 的额度…';
  try{
-  const root=originBase(),auth={'Authorization':'Bearer '+key,'Accept':'application/json'};
-  // 先独立查询 Key 用量；公开状态接口失败不应连带丢弃已成功的额度结果。
+  const root=originBase();
+  if(providerId()==='grsai'){
+   // Grsai owns a distinct credits endpoint and response schema; do not use the New API quota endpoint.
+   let response;
+   try{
+    response=await fetch(root+'/client/openapi/getAPIKeyCredits',{
+     method:'POST',
+     headers:{'Content-Type':'application/json','Accept':'application/json'},
+     body:JSON.stringify({apiKey:key}),
+     cache:'no-store'
+    });
+   }catch(networkError){
+    throw new Error('无法连接 Grsai 积分接口。请检查所选节点、网络及服务商 CORS 设置。浏览器错误：'+(networkError.message||'Failed to fetch'));
+   }
+   const raw=await response.text();let payload;
+   try{payload=JSON.parse(raw)}catch(e){
+    throw new Error('Grsai 积分接口返回的不是 JSON（HTTP '+response.status+'）。请检查节点地址或接口可用性。');
+   }
+   if(!response.ok)throw new Error(payload?.msg||payload?.message||payload?.error?.message||('HTTP '+response.status));
+   const code=payload?.code;
+   if(code!==undefined&&Number(code)!==0)throw new Error(payload?.msg||payload?.message||payload?.error?.message||('Grsai 接口错误码：'+code));
+   const creditsRaw=payload?.data?.credits;
+   const credits=typeof creditsRaw==='number'?creditsRaw:(typeof creditsRaw==='string'?Number(creditsRaw):NaN);
+   if(!Number.isFinite(credits)||credits<0){
+    throw new Error(payload?.msg||payload?.message||'Grsai 返回成功，但没有识别到 data.credits 积分字段。');
+   }
+   renderGrsaiCredits(credits,payload.data);
+   status('Grsai 积分查询成功：'+credits.toLocaleString('zh-CN')+' Credits');
+   return;
+  }
+
+  const auth={'Authorization':'Bearer '+key,'Accept':'application/json'};
+  // Momo / New API keeps its own quota endpoint and RMB calibration.
   let usageRes;
   try{
    usageRes=await fetch(root+'/api/usage/token/',{method:'GET',headers:auth,cache:'no-store'});
@@ -1286,7 +1323,6 @@ async function queryKeyUsage(){
    const msg=usageBody?.message||usageBody?.error?.message||('HTTP '+usageRes.status);
    throw new Error(msg);
   }
-  // 货币展示设置为辅助信息；即使 /api/status 不可访问，也展示原始额度点数。
   let statusBody={};
   try{
    const statusRes=await fetch(root+'/api/status',{method:'GET',headers:{'Accept':'application/json'},cache:'no-store'});
@@ -1300,6 +1336,24 @@ async function queryKeyUsage(){
   box.append(error);status('Key 用量查询失败：'+err.message);
  }finally{button.disabled=false;button.textContent='刷新用量'}
 }
+function renderGrsaiCredits(credits,data={}){
+ const box=$('keyUsageResult');box.replaceChildren();
+ const grid=document.createElement('div');grid.className='key-usage-grid';
+ const cell=document.createElement('div');cell.className='key-usage-cell';
+ const label=document.createElement('span');label.textContent='当前 Key 可用积分';
+ const value=document.createElement('strong');value.textContent=credits.toLocaleString('zh-CN')+' Credits';
+ cell.append(label,value);grid.append(cell);
+ if(data?.name){
+  const keyCell=document.createElement('div');keyCell.className='key-usage-cell';
+  const keyLabel=document.createElement('span');keyLabel.textContent='Key 名称';
+  const keyValue=document.createElement('strong');keyValue.textContent=String(data.name);
+  keyCell.append(keyLabel,keyValue);grid.append(keyCell);
+ }
+ const note=document.createElement('div');note.className='key-usage-note';
+ note.textContent='Grsai 使用积分计费。积分不是人民币余额，且不同模型的扣费标准不同；这里仅展示接口返回的可用积分，不按 Momo 的额度规则换算人民币。';
+ box.append(grid,note);
+}
+
 $('queryKeyUsageBtn').addEventListener('click',queryKeyUsage);
 loadQuotaManualConfig();
 $('keyTotalRmbInput').addEventListener('change',()=>{saveQuotaManualConfig();if(window.lastKeyUsageData)renderKeyUsage(window.lastKeyUsageData,{});});
