@@ -1434,7 +1434,8 @@ async function generateGrsaiImage(prompt,model,tracker){
  throw new Error('图片任务等待超时。任务 ID：'+taskId+'。可在 Grsai 服务端确认任务状态。');
 }
 async function generateImage(prompt, model, referenceImages=[], files=[], tracker=null){
- const mode=$('apiMode').value;
+
+ const endpoint=geminiEndpoint(model);
  if(providerId()==='grsai'&&mode==='images'){
   if(referenceImages.length)throw new Error('Grsai 图生图暂未在本阶段开放：官方文档目前明确了图片字段，但未明确本地上传图片的编码格式。为避免上传后请求失败或误扣费，本阶段先迁移文生图；图生图接口确认后再接入。');
   if(files.length)throw new Error('Grsai 图片生成暂不支持附带 PDF/文本文件，请先移除附件。');
@@ -1444,6 +1445,37 @@ async function generateImage(prompt, model, referenceImages=[], files=[], tracke
  }
 
  const mode=$('apiMode').value;
+async function generateGrsaiImage(prompt,model,tracker){
+ const baseUrl=cleanBase().replace(/\/+$/,'');
+ const endpoint=baseUrl+'/v1/api/generate';
+ const lower=model.toLowerCase();
+ const isNano=lower.includes('nano-banana')||lower.includes('nanobanana');
+ const isGptImage=lower.includes('gpt-image')||lower.includes('gpt_image');
+ if(!isNano&&!isGptImage)throw new Error('当前 Grsai 图片生成仅开放 Nano Banana 与 GPT Image 系列，请选择对应模型。');
+ const payload={model,prompt,images:[],replyType:'async'};
+ if(isNano){payload.aspectRatio=$('aspectRatio').value||'1:1';payload.imageSize=$('imageSize').value||'1K'}
+ else{payload.aspectRatio='1024x1024';payload.quality='auto'}
+ updateProgress(tracker,'正在提交 Grsai 图片生成任务…');
+ status('正在调用 Grsai 图片接口：'+endpoint);
+ const res=await apiFetch(endpoint,{method:'POST',headers:{...headers(),'Accept':'application/json'},body:JSON.stringify(payload)});
+ const data=await res.json();
+ if(data?.error)throw new Error(data.error.message||JSON.stringify(data.error));
+ const addResults=state=>{const urls=Array.isArray(state.results)?state.results.map(x=>x?.url).filter(Boolean):[];urls.forEach((url,index)=>addImageResult(url,'生成图片 '+(index+1)));return urls.length};
+ if(data.status==='succeeded'){const count=addResults(data);if(!count)throw new Error('任务成功但没有返回 results[].url。');return count}
+ if(!data.id)throw new Error('Grsai 未返回任务 ID：'+JSON.stringify(data).slice(0,500));
+ const taskId=data.id;
+ updateProgress(tracker,'任务已提交，正在等待图片生成…任务 ID：'+taskId);
+ for(let attempt=1;attempt<=120;attempt++){
+  await new Promise(resolve=>setTimeout(resolve,attempt===1?1800:4000));
+  const result=await apiFetch(baseUrl+'/v1/api/result?id='+encodeURIComponent(taskId),{method:'GET',headers:{'Authorization':'Bearer '+$('apiKey').value.trim(),'Accept':'application/json'}});
+  const state=await result.json();
+  if(state?.error)throw new Error(state.error.message||JSON.stringify(state.error));
+  if(state.status==='succeeded'){const count=addResults(state);if(!count)throw new Error('任务成功但没有返回 results[].url。');updateProgress(tracker,'Grsai 已返回 '+count+' 张图片。');return count}
+  if(state.status==='failed'||state.status==='violation')throw new Error((state.status==='violation'?'图片未通过安全审核：':'图片生成失败：')+(state.error||state.message||state.status));
+  updateProgress(tracker,'图片生成中…第 '+attempt+'/120 次状态查询，任务状态：'+(state.status||'running'));
+ }
+ throw new Error('图片任务等待超时。任务 ID：'+taskId+'。可在 Grsai 服务端确认任务状态。');
+}
  const endpoint=geminiEndpoint(model);
  let payload;
  if(mode==='images'){
