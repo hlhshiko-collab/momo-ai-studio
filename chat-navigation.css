@@ -3,7 +3,7 @@
   position:fixed;
   z-index:1200;
   right:max(12px,env(safe-area-inset-right));
-  bottom:calc(96px + env(safe-area-inset-bottom));
+  bottom:calc(150px + env(safe-area-inset-bottom));
   display:flex;
   flex-direction:column;
   align-items:stretch;
@@ -65,7 +65,7 @@
 @media(max-width:620px){
   .chat-quick-nav{
     right:max(9px,env(safe-area-inset-right));
-    bottom:calc(88px + env(safe-area-inset-bottom));
+    bottom:calc(142px + env(safe-area-inset-bottom));
     padding:6px;
     border-radius:14px;
     gap:5px;
