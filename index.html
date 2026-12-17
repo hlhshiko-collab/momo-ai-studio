@@ -273,6 +273,11 @@ body.screen-view #clearBtn{display:none}
 .msg-body .md-hr{border:0;border-top:1px solid #e7ebf2;margin:16px 0}.msg-body strong{font-weight:780;color:#26334c}
 .msg-body a{color:#4968bf;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
 @media(max-width:620px){.msg{max-width:100%;padding:14px;border-radius:16px}.msg.user{max-width:91%}.msg-body{font-size:14.5px;line-height:1.78}.msg-body .md-paragraph{margin-bottom:11px}.msg-body .md-heading{margin-top:16px}.msg-body .md-list{padding-left:1.3em;margin-bottom:12px}.msg-body .md-list li{margin:4px 0}.msg-body .md-code{font-size:12px;padding:10px}}
+
+/* v18.2.3: contain gestures inside the full-screen image viewer */
+#imageLightbox{touch-action:none;overflow:hidden;overscroll-behavior:contain}
+#imageLightbox img{touch-action:none!important;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;transform-origin:center center;will-change:transform}
+#imageLightbox .lightbox-actions,#imageLightbox button{touch-action:manipulation}
 </style><link rel="stylesheet" href="./chat-render.css">
 </head>
 <body><main class="app">
@@ -377,6 +382,7 @@ body.screen-view #clearBtn{display:none}
  <img id="lightboxImage" alt="图片预览">
  <div class="lightbox-actions"><button class="secondary" id="lightboxDownload" type="button">下载图片</button><button class="secondary" id="lightboxCloseBottom" type="button">关闭</button></div>
 </div>
+<script src="./lightbox-zoom.js"></script>
 <script src="./chat-render.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -1165,13 +1171,14 @@ function downloadImage(src){
 }
 function openImageLightbox(src,label){
  const lightbox=$('imageLightbox'),image=$('lightboxImage');
+ resetLightboxZoom();
  image.src=src;image.alt=label||'图片预览';
  $('lightboxDownload').onclick=()=>downloadImage(src);
  lightbox.classList.add('open');document.body.style.overflow='hidden';
  $('lightboxClose').focus();
 }
 function closeImageLightbox(){
- $('imageLightbox').classList.remove('open');$('lightboxImage').src='';document.body.style.overflow='';
+ $('imageLightbox').classList.remove('open');$('lightboxImage').src='';resetLightboxZoom();document.body.style.overflow='';
 }
 $('lightboxClose').addEventListener('click',closeImageLightbox);
 $('lightboxCloseBottom').addEventListener('click',closeImageLightbox);
