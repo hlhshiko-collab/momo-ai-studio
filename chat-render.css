@@ -115,7 +115,7 @@
   }
   .msg.assistant .msg-body{font-size:14.5px;line-height:1.78}
   .msg.assistant .msg-body .md-paragraph{margin-bottom:11px}
-  .msg.assistant .msg .role{margin-bottom:9px}
+  .msg.assistant .role{margin-bottom:9px}
 }
 @media(prefers-reduced-motion:no-preference){
   .msg.assistant{transition:border-color .16s ease,box-shadow .16s ease}
