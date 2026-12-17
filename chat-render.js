@@ -1,11 +1,26 @@
 /* Safe, lightweight Markdown renderer for assistant messages. Uses DOM APIs, never raw HTML. */
 function appendInlineMarkdown(parent, text) {
   const tick = String.fromCharCode(96);
-  const pattern = new RegExp('(\\*\\*[^*]+\\*\\*|__[^_]+__|~~[^~]+~~|' + tick + '[^' + tick + ']+' + tick + '|\\*[^*\\n]+\\*|_[^_\\n]+_)', 'g');
+  const pattern = new RegExp('(!\\[([^\\]]*)\\]\\((https?:\\/\\/[^)\\s]+)\\)|\\*\\*[^*]+\\*\\*|__[^_]+__|~~[^~]+~~|' + tick + '[^' + tick + ']+' + tick + '|\\*[^*\\n]+\\*|_[^_\\n]+_)', 'g');
   String(text).split(pattern).forEach(part => {
     if (!part) return;
     let node = null;
-    if (part.startsWith('**') && part.endsWith('**')) { node = document.createElement('strong'); node.textContent = part.slice(2, -2); }
+    if (part.startsWith('![')) {
+      const match = /^!\\[([^\\]]*)\\]\\((https?:\\/\\/[^)\\s]+)\\)$/.exec(part);
+      if (match) {
+        try {
+          const url = new URL(match[2]);
+          if (url.protocol === 'https:' || url.protocol === 'http:') {
+            node = document.createElement('img');
+            node.className = 'md-image';
+            node.src = url.href;
+            node.alt = match[1] || 'AI 生成图片';
+            node.loading = 'lazy';
+            node.referrerPolicy = 'no-referrer';
+          }
+        } catch (error) {}
+      }
+    } else     if (part.startsWith('**') && part.endsWith('**')) { node = document.createElement('strong'); node.textContent = part.slice(2, -2); }
     else if (part.startsWith('__') && part.endsWith('__')) { node = document.createElement('strong'); node.textContent = part.slice(2, -2); }
     else if (part.startsWith('~~') && part.endsWith('~~')) { node = document.createElement('del'); node.textContent = part.slice(2, -2); }
     else if (part.startsWith(tick) && part.endsWith(tick)) { node = document.createElement('code'); node.className = 'md-inline-code'; node.textContent = part.slice(1, -1); }
@@ -19,7 +34,8 @@ function renderAssistantMarkdown(body, source) {
   body._rawContent = raw;
   body.dataset.rawContent = raw;
   body.replaceChildren();
-  const lines = raw.replace(/\r\n?/g, '\n').split('\n');
+  const normalized = raw.replace(/\r\n?/g, '\n').replace(/!\[([^\]]*)\]\s*\(\s*(https?:\/\/[^)\s]+)\s*\)/g, '![$1]($2)');
+  const lines = normalized.split('\n');
   const tick = String.fromCharCode(96);
   const fencePattern = new RegExp('^\\s*(' + tick + '{3,}|~{3,})(.*)$');
   const isBlockStart = line => /^\s{0,3}#{1,3}\s+/.test(line) || /^\s*>/.test(line) || /^\s*([-*+]\s+|\d+[.)]\s+)/.test(line) || fencePattern.test(line) || /^\s*(?:---+|___+|\*\*\*+)\s*$/.test(line);
