@@ -427,11 +427,13 @@ function updateKeyUsageProviderUI(){
 }
 function applyProviderProtocolUI(){
  const grsai=providerId()==='grsai',select=$('apiMode');
- ['v1beta','v1','images'].forEach(value=>{
+ ['v1beta','v1'].forEach(value=>{
   const option=Array.from(select.options).find(item=>item.value===value);
   if(option)option.disabled=grsai;
  });
- if(grsai&&select.value!=='chat')select.value='chat';
+ const imageOption=Array.from(select.options).find(item=>item.value==='images');
+ if(imageOption)imageOption.disabled=false;
+ if(grsai&&['v1beta','v1'].includes(select.value))select.value='chat';
  refreshModeGuidance();
 }
 function loadProviderProfile(id){
@@ -460,9 +462,6 @@ function initProviderSettings(){
 $('activeProvider').addEventListener('change',()=>{
  saveProviderProfile();
  loadProviderProfile($('activeProvider').value);
- if(providerConfig.active==='grsai'&&$('apiMode').value!=='chat'){
-  $('apiMode').value='chat';$('apiMode').dispatchEvent(new Event('change',{bubbles:true}));
- }
  const name=providerConfig.active==='grsai'?'Grsai':'Momo API';
  status('已切换到 '+name+'。请确认该服务商的 API Key 和模型；视频模块将在后续阶段统一接入。');
  activateModeModels($('apiMode').value,{autoFetch:!!$('apiKey').value.trim(),quiet:true});
@@ -1510,7 +1509,13 @@ $('chatForm').addEventListener('submit',async e=>{
  e.preventDefault();if(requestInProgress){status('上一条请求仍在进行，请等待完成。');return}const text=$('prompt').value.trim(),model=selectedModel();if(!text)return;
  if(!model){status('请先获取模型列表并选择模型，或手动填写模型 ID。');return}
  let h,endpoint;try{h=headers()}catch(err){status(err.message);return}
- const mode=$('apiMode').value;
+ let mode=$('apiMode').value;
+ const lowerModel=model.toLowerCase();
+ const grsaiImageModel=providerId()==='grsai'&&(lowerModel.includes('nano-banana')||lowerModel.includes('nanobanana')||lowerModel.includes('gpt-image')||lowerModel.includes('gpt_image'));
+ if(grsaiImageModel&&mode==='chat'){
+  mode='images';$('apiMode').value='images';saveSettings();refreshModeGuidance();updateChatContext();
+  status('已识别图片生成模型 '+model+'，自动切换到 Grsai 图片生成模式。');
+ }
  const referenceImages=state.pendingImages.slice();
  const pendingFiles=state.pendingFiles.slice();
  if(pendingFiles.length&&!['v1beta','v1'].includes(mode)){
@@ -1654,10 +1659,6 @@ $('importSettingsFile').addEventListener('change',async()=>{
 });
 
 $('apiMode').addEventListener('change',()=>{
- if(providerId()==='grsai'&&$('apiMode').value!=='chat'){
-  $('apiMode').value='chat';
-  status('Grsai v18.1 使用 OpenAI 兼容聊天接口；图片识别也在此模式中进行。');
- }
  const mode=$('apiMode').value;saveSettings();saveActiveSessionConfig({captureModel:false});refreshModeGuidance();updateChatContext();
  if(mode==='chat')status((providerId()==='grsai'?'Grsai 文字 / 视觉聊天':'文字聊天')+'：POST '+base()+'/chat/completions；模型列表：GET '+base()+'/models');
  else if(mode==='images')status('OpenAI 图片接口：POST '+base()+'/images/generations。New API 文档参数主要对应 DALL·E / GPT Image，不建议用来调用 Nano Banana。');
