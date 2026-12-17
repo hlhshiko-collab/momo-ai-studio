@@ -11,6 +11,14 @@
 
 这是一个个人使用的静态 PWA，支持 Grsai 与 Momo API 双服务商配置，浏览器直接请求所选服务商，适合部署到 GitHub Pages 后安装到 Android Chrome 主屏幕。
 
+## v18.2 Grsai 图片生成迁移
+
+- Grsai 的 Nano Banana 与 GPT Image 文生图统一调用官方 `POST /v1/api/generate`，使用异步任务模式，并通过 `GET /v1/api/result?id=...` 轮询结果。
+- Nano Banana 传递画幅比例与 1K/2K/4K 尺寸；GPT Image 当前使用官方示例的 `1024x1024` 与 `quality: auto`。
+- 任务状态、结果 URL、失败/审核状态均有处理；图片 URL 可预览并下载。轮询最长约 8 分钟，任务 ID 可在 Grsai 后台确认。
+- 本阶段只迁移 Grsai 文生图。Grsai 图生图暂未开放，原因是当前官方文档未明确本地上传图片的编码/传参格式；为避免猜测接口格式，保留 Momo Gemini 图生图能力，待核实后再迁移。
+- Momo 原有 OpenAI 图片生成与 Gemini 图像生成/修改流程保持不变。
+
 ## v18.1.1 聊天显示优化
 
 - AI 回复支持常见 Markdown 排版：标题、加粗、斜体、引用、列表、行内代码和代码块。
