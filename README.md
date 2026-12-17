@@ -11,6 +11,13 @@
 
 这是一个个人使用的静态 PWA，支持 Grsai 与 Momo API 双服务商配置，浏览器直接请求所选服务商，适合部署到 GitHub Pages 后安装到 Android Chrome 主屏幕。
 
+## v18.2.1 Grsai 图片模式与 Markdown 图片显示修复
+
+- Grsai 配置不再禁用 `images` 模式；仅禁用尚未迁移的 Gemini 原生协议模式。
+- 选择 Nano Banana / GPT Image 模型后，如果当前仍处于聊天模式，发送时自动切换到 Grsai 图片生成流程，避免图片模型被当作普通聊天模型调用。
+- 图片生成状态提示改为 Grsai `/v1/api/generate` 与 `/v1/api/result`，不再显示 Momo/OpenAI 图片接口说明。
+- AI 回复中的 `![图片](https://...)` Markdown 图片链接现在会显示为图片预览；支持图片链接在 Markdown 中被换行的情况。仅允许 HTTP(S) 图片 URL，使用安全 DOM API 创建图片元素。
+
 ## v18.2 Grsai 图片生成迁移
 
 - Grsai 的 Nano Banana 与 GPT Image 文生图统一调用官方 `POST /v1/api/generate`，使用异步任务模式，并通过 `GET /v1/api/result?id=...` 轮询结果。
