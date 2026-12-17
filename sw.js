@@ -1,5 +1,5 @@
-const CACHE='momo-ai-studio-v18.2.3-contained-pinch';
-const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./chat-render.js','./chat-render.css','./lightbox-zoom.js'];
+const CACHE='momo-ai-studio-v18.3.0-chat-nav';
+const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./chat-render.js','./chat-render.css','./lightbox-zoom.js','./chat-navigation.js','./chat-navigation.css'];
 const INDEX_CACHE_KEY=new URL('./index.html',self.registration.scope).toString();
 
 const SHARE_TARGET_PATH=new URL('./share-target/',self.registration.scope).pathname;
