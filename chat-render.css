@@ -23,3 +23,101 @@
 .msg{width:fit-content;max-width:92%;overflow:hidden}
 .msg-body{width:100%;overflow-wrap:anywhere;word-break:break-word}
 .msg-body .md-image{display:block;width:100%;max-width:100%;height:auto;max-height:520px;object-fit:contain;box-sizing:border-box}
+
+
+/* v18.4.0 conversation UI refinement
+   Assistant cards use the full chat column; user messages remain compact and right-aligned. */
+.messages{gap:14px;align-items:stretch}
+.msg{box-sizing:border-box;min-width:0}
+.msg.assistant{
+  display:block;
+  align-self:stretch;
+  width:100%;
+  max-width:100%;
+  padding:18px 19px 13px;
+  border:1px solid #e5eaf2;
+  border-radius:17px;
+  border-bottom-left-radius:8px;
+  background:linear-gradient(180deg,#fff 0%,#fcfdff 100%);
+  box-shadow:0 3px 13px rgba(31,47,79,.045);
+  overflow:visible;
+}
+.msg.user{
+  display:block;
+  align-self:flex-end;
+  width:fit-content;
+  max-width:min(88%,760px);
+  padding:13px 16px;
+  border-radius:17px;
+  border-bottom-right-radius:7px;
+}
+.msg .role{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  min-height:22px;
+  margin-bottom:12px;
+  color:#77839a;
+  font-size:12px;
+  font-weight:650;
+}
+.msg.assistant .msg-body{
+  width:100%;
+  max-width:100%;
+  color:#30394b;
+  font-size:15px;
+  line-height:1.82;
+  letter-spacing:.002em;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+.msg.assistant .msg-body .md-heading{
+  color:#26344f;
+  font-weight:760;
+  letter-spacing:-.012em;
+}
+.msg.assistant .msg-body .md-paragraph{margin-bottom:14px}
+.msg.assistant .msg-body .md-list li{padding-left:2px}
+.msg.assistant .msg-body .md-quote{
+  border-left-color:#9aaceb;
+  background:#f6f8fd;
+}
+.msg.assistant .msg-actions{
+  margin-top:14px;
+  padding-top:11px;
+  border-top:1px solid #edf0f5;
+}
+.msg.assistant button.msg-copy{
+  min-height:36px!important;
+  border-radius:11px!important;
+  background:#f0f3ff!important;
+}
+.msg.user .msg-body{line-height:1.72}
+.msg.assistant .msg-body .md-image{
+  max-width:100%;
+  height:auto;
+  object-fit:contain;
+}
+@media(max-width:620px){
+  .messages{gap:11px}
+  .msg.assistant{
+    width:100%;
+    max-width:100%;
+    padding:15px 15px 11px;
+    border-radius:15px;
+    border-bottom-left-radius:7px;
+  }
+  .msg.user{
+    max-width:88%;
+    padding:12px 14px;
+    border-radius:15px;
+    border-bottom-right-radius:7px;
+  }
+  .msg.assistant .msg-body{font-size:14.5px;line-height:1.78}
+  .msg.assistant .msg-body .md-paragraph{margin-bottom:11px}
+  .msg.assistant .msg .role{margin-bottom:9px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .msg.assistant{transition:border-color .16s ease,box-shadow .16s ease}
+  .msg.assistant:focus-within{border-color:#d8e1f4;box-shadow:0 4px 16px rgba(31,47,79,.06)}
+}
