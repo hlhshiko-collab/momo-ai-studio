@@ -17,3 +17,9 @@
 
 .msg-body .md-image{display:block;width:auto;max-width:100%;max-height:720px;height:auto;object-fit:contain;margin:10px 0 14px;border-radius:12px;border:1px solid #e5eaf2;box-shadow:0 5px 18px rgba(25,38,65,.08);background:#f5f7fb;cursor:zoom-in}
 @media(max-width:620px){.msg-body .md-image{max-height:520px;border-radius:10px;margin:8px 0 12px}}
+
+/* v18.2.2: constrain generated images to the chat column on narrow screens */
+.chat,.messages,.msg,.msg-body{min-width:0;max-width:100%}
+.msg{width:fit-content;max-width:92%;overflow:hidden}
+.msg-body{width:100%;overflow-wrap:anywhere;word-break:break-word}
+.msg-body .md-image{display:block;width:100%;max-width:100%;height:auto;max-height:520px;object-fit:contain;box-sizing:border-box}
