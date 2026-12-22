@@ -121,3 +121,76 @@
   .msg.assistant{transition:border-color .16s ease,box-shadow .16s ease}
   .msg.assistant:focus-within{border-color:#d8e1f4;box-shadow:0 4px 16px rgba(31,47,79,.06)}
 }
+
+/* v18.5 — keep the text, context and composer on one grid. */
+#chatWorkspace > .section-title{margin:0}
+#chatWorkspace .messages{padding-inline:0;touch-action:auto}
+#chatWorkspace .msg-favorite{min-width:40px;min-height:40px;margin:-7px -6px -7px 0}
+.msg.assistant .role{color:#4964b6;justify-content:flex-start;gap:6px;font-size:13px}
+.msg.assistant .role::before{content:"";height:16px;width:16px;background:linear-gradient(140deg,#95b0ff,#4361c6);clip-path:polygon(50% 0,64% 35%,100% 50%,64% 65%,50% 100%,36% 65%,0 50%,36% 35%)}
+.msg.assistant .msg-tools{margin-left:auto;color:#6a7891}
+.msg.assistant .msg-body .md-code{max-width:100%;overscroll-behavior-x:contain}
+#chatForm{
+  align-items:flex-end;
+  padding:5px;
+  border:1px solid #d7dfee;
+  border-radius:17px;
+  box-shadow:0 3px 12px #263d7810;
+}
+#chatForm:focus-within{border-color:#6d86d9;box-shadow:0 0 0 3px #677ed21c}
+#prompt{
+  field-sizing:content;
+  min-height:44px;
+  max-height:min(180px,32dvh);
+  padding:10px;
+  font-size:16px;
+  line-height:1.5;
+  resize:none;
+  border:0;
+  outline:none;
+  box-shadow:none;
+}
+#sendBtn{height:44px;min-width:66px;padding:8px 13px;box-shadow:none}
+#chatWorkspace .attach-row button{min-height:44px;padding:8px 12px;font-size:14px}
+#chatWorkspace .request-progress.done{gap:3px;background:#f7f9fc;border:0;padding:8px 12px}
+.request-progress.done .progress-rail{display:none}
+@media(max-width:620px){
+  header{gap:6px}
+  .brandline{flex:1;gap:8px}
+  .brandline>div:last-child{flex:1;text-align:center}
+  .brand-description,.brandicon{display:none}
+  .brandline h1{font-size:18px;line-height:1.15}
+  .build-version{background:none;margin:0;padding:0;color:#62708c;font-weight:550}
+  #clearBtn,.session-open-btn{min-height:42px;padding:7px 10px;white-space:nowrap;font-size:13px}
+  .workspace-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .workspace-nav button{min-height:44px;padding:8px 0;font-size:14px}
+  .settings-chevron{margin-left:auto}
+  #chatWorkspace{
+    margin-inline:-9px;
+    max-width:none;
+    padding:14px 16px calc(18px + env(safe-area-inset-bottom));
+    border-inline:0;
+    border-radius:0;
+    box-shadow:none;
+  }
+  #chatWorkspace .messages{gap:18px;padding-block:6px}
+  #chatWorkspace .msg.assistant{
+    max-width:100%;
+    padding:0;
+    border:0;
+    border-radius:0;
+    background:none;
+    box-shadow:none;
+  }
+  .msg.assistant .msg-body{font-size:16px;line-height:1.75;color:#252f42}
+  .msg.assistant .msg-body .md-heading{margin:1.12em 0 .52em;line-height:1.45}
+  .msg.assistant .msg-body .md-paragraph{margin-bottom:.85em}
+  .msg.assistant .role{margin-bottom:7px}
+  .msg.assistant .msg-actions{padding:0;margin-top:12px;border:0;justify-content:flex-start}
+  .msg.assistant button.msg-copy{min-height:40px!important}
+  .msg.user{box-shadow:none;padding:10px 14px 12px}
+  .msg.user .role{margin-bottom:4px;color:#586b95}
+  .msg.user .msg-body{font-size:15px}
+  #chatWorkspace .attach-row{border-top:1px solid var(--border);padding-top:14px}
+  #attachHint,#saveNote{line-height:1.55}
+}

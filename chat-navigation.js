@@ -1,140 +1,120 @@
-/* v18.3.0 chat quick navigation
- * Keeps navigation outside #messages so chat history and model context are unchanged.
- */
+// The reading bar is a sibling of #messages. Its contents never enter a prompt or backup.
 (() => {
   const messages = document.getElementById('messages');
-  const workspace = document.getElementById('chatWorkspace');
-  if (!messages || !workspace) return;
-
-  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-  const nav = document.createElement('nav');
-  nav.id = 'chatQuickNav';
-  nav.className = 'chat-quick-nav';
-  nav.setAttribute('aria-label', '聊天快速导航');
-
-  const progress = document.createElement('span');
-  progress.className = 'chat-quick-nav-progress';
-  progress.setAttribute('aria-live', 'polite');
-  progress.textContent = '0%';
-
-  const topButton = document.createElement('button');
-  topButton.type = 'button';
-  topButton.className = 'chat-quick-nav-button';
-  topButton.textContent = '↑ 顶部';
-  topButton.setAttribute('aria-label', '跳转到聊天顶部');
-  topButton.title = '跳转到聊天顶部';
-
-  const bottomButton = document.createElement('button');
-  bottomButton.type = 'button';
-  bottomButton.className = 'chat-quick-nav-button chat-quick-nav-primary';
-  bottomButton.textContent = '↓ 最新';
-  bottomButton.setAttribute('aria-label', '跳转到最新消息');
-  bottomButton.title = '跳转到最新消息';
-
-  nav.append(progress, topButton, bottomButton);
-  document.body.append(nav);
-
+  const nav = document.getElementById('chatQuickNav');
+  if (!nav || !messages) return;
+  const directory = nav.querySelector('select');
+  const progress = nav.querySelector('.chat-quick-nav-progress');
+  const topButton = nav.querySelector('[data-jump="top"]');
+  const latest = nav.querySelector('[data-jump="latest"]');
+  const composer = document.getElementById('chatForm');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  let questions = [];
   let scheduled = false;
-  let activeScrollHost = null;
-  let resizeObserver = null;
+  let following = true;
+  let pendingTarget = null;
+  let lastY = window.scrollY;
 
-  function isChatVisible() {
-    return !document.body.classList.contains('video-view') &&
-      !document.body.classList.contains('screen-view') &&
-      workspace.getClientRects().length > 0;
-  }
-
-  function getScrollHost() {
-    const style = window.getComputedStyle(messages);
-    const canScrollInternally = /(auto|scroll)/.test(style.overflowY) &&
-      messages.scrollHeight > messages.clientHeight + 4;
-    return canScrollInternally ? messages : (document.scrollingElement || document.documentElement);
-  }
-
-  function getMetrics() {
-    const host = getScrollHost();
-    if (host === messages) {
-      const max = Math.max(0, messages.scrollHeight - messages.clientHeight);
-      return { host, max, position: clamp(messages.scrollTop, 0, max), enough: max > 180 };
-    }
-
-    const pageTop = host.scrollTop || window.scrollY || 0;
-    const rect = messages.getBoundingClientRect();
-    const start = rect.top + pageTop;
-    const end = rect.bottom + pageTop;
-    const viewport = window.innerHeight || document.documentElement.clientHeight || 0;
-    const max = Math.max(0, end - start - viewport);
-    const position = clamp(pageTop - start, 0, max);
-    // Only show controls when the conversation itself is taller than the viewport.
-    return { host, max, position, start, end, enough: max > 220 };
+  function refreshQuestions() {
+    questions = Array.from(messages.querySelectorAll('.msg.user'));
+    const title = new Option('问题目录 · ' + questions.length, '');
+    title.disabled = true;
+    directory.replaceChildren(title);
+    questions.forEach((question, index) => {
+      const text = question.querySelector('.msg-body').textContent.trim().replace(/\s+/g, ' ');
+      const excerpt = Array.from(text.slice(0, 100)).slice(0, 40).join('');
+      directory.add(new Option((index + 1) + '. ' + excerpt + (text.length > excerpt.length ? '…' : ''), String(index)));
+    });
+    directory.value = '';
+    directory.hidden = !questions.length;
+    scheduleUpdate();
   }
 
   function update() {
     scheduled = false;
-    if (!isChatVisible()) {
-      nav.classList.remove('is-visible');
-      return;
+    const rect = messages.getBoundingClientRect();
+    const height = window.innerHeight;
+    // Use the message column alone for the threshold so the bar cannot toggle itself.
+    const show = rect.height > height + 80 && questions.length > 0;
+    if (nav.hidden !== !show) nav.hidden = !show;
+    if (!show) return;
+    const inset = nav.offsetHeight + 10;
+    const range = rect.height - height + inset;
+    const position = Math.max(0, Math.min(range, inset - messages.getBoundingClientRect().top));
+    const percent = Math.round(100 * position / range) + '%';
+    if (progress.textContent !== percent) {
+      progress.textContent = percent;
+      progress.setAttribute('aria-label', '阅读进度 ' + percent);
+      nav.style.setProperty('--read', percent);
     }
-
-    const metrics = getMetrics();
-    const hasContent = messages.querySelector('.msg, .image-result, .request-progress');
-    const shouldShow = !!hasContent && metrics.enough;
-    nav.classList.toggle('is-visible', shouldShow);
-    if (!shouldShow) return;
-
-    const percent = metrics.max > 0
-      ? Math.round(clamp(metrics.position / metrics.max, 0, 1) * 100)
-      : 0;
-    progress.textContent = percent + '%';
-    progress.setAttribute('aria-label', '当前聊天阅读位置 ' + percent + '%');
-    topButton.disabled = metrics.position <= 8;
-    bottomButton.disabled = metrics.max - metrics.position <= 8;
+    topButton.disabled = position < 2;
+    latest.disabled = following && composer.getBoundingClientRect().bottom <= height + 2;
   }
 
   function scheduleUpdate() {
     if (scheduled) return;
     scheduled = true;
-    window.requestAnimationFrame(update);
+    requestAnimationFrame(update);
   }
 
-  function scrollToTop() {
-    const host = getScrollHost();
-    if (host === messages) {
-      messages.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      messages.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  function jump(target, block) {
+    const instant = reduceMotion.matches || document.body.classList.contains('request-busy');
+    target.scrollIntoView({behavior: instant ? 'instant' : 'smooth', block});
+    lastY = window.scrollY;
+    scheduleUpdate();
+  }
+  directory.addEventListener('change', () => {
+    const target = questions[directory.value];
+    directory.value = '';
+    if (!target) return;
+    following = false;
+    jump(target, 'start');
+  });
+  topButton.addEventListener('click', () => {
+    following = false;
+    jump(messages, 'start');
+  });
+  latest.addEventListener('click', () => {
+    following = true;
+    jump(composer, 'end');
+  });
+
+  // Only pause auto-scrolling. The model continues to stream while the user reads.
+  window.addEventListener('scroll', () => {
+    const y = Math.max(0, window.scrollY);
+    if (document.body.classList.contains('request-busy')) {
+      if (y < lastY - 1) following = false;
+      else if (y > lastY && messages.getBoundingClientRect().bottom <= window.innerHeight + 8) following = true;
     }
-  }
-
-  function scrollToLatest() {
-    const host = getScrollHost();
-    if (host === messages) {
-      messages.scrollTo({ top: messages.scrollHeight, behavior: 'smooth' });
-      return;
+    lastY = y;
+    scheduleUpdate();
+  }, {passive:true});
+  window.chatReading = {
+    begin() {
+      following = true;
+      lastY = window.scrollY;
+    },
+    follow(target) {
+      // Coalesce bursts of tokens into one layout read per frame.
+      if (!following) return;
+      if (!pendingTarget) requestAnimationFrame(() => {
+        const el = pendingTarget;
+        pendingTarget = null;
+        if (!following || !el?.isConnected) return;
+        if (el.getBoundingClientRect().bottom > window.innerHeight + 1) {
+          el.scrollIntoView({block:'end', behavior:'instant'});
+        }
+      });
+      pendingTarget = target;
     }
-    const last = messages.lastElementChild;
-    if (last) last.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    else messages.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }
+  };
 
-  topButton.addEventListener('click', scrollToTop);
-  bottomButton.addEventListener('click', scrollToLatest);
-
-  window.addEventListener('scroll', scheduleUpdate, { passive: true });
-  window.addEventListener('resize', scheduleUpdate, { passive: true });
-  messages.addEventListener('scroll', scheduleUpdate, { passive: true });
-
-  const mutationObserver = new MutationObserver(scheduleUpdate);
-  mutationObserver.observe(messages, { childList: true, subtree: true, characterData: true });
-  const bodyObserver = new MutationObserver(scheduleUpdate);
-  bodyObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-
+  window.addEventListener('resize', scheduleUpdate, {passive:true});
+  new MutationObserver(refreshQuestions).observe(messages, {childList:true});
   if ('ResizeObserver' in window) {
-    resizeObserver = new ResizeObserver(scheduleUpdate);
-    resizeObserver.observe(messages);
+    const observer = new ResizeObserver(scheduleUpdate);
+    [messages, composer, document.getElementById('chatWorkspace')].forEach(el => observer.observe(el));
   }
-
-  // Expose a small refresh hook for session switches and restored DOM caches.
   window.refreshChatQuickNav = scheduleUpdate;
-  scheduleUpdate();
+  refreshQuestions();
 })();
