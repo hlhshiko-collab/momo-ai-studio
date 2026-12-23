@@ -194,3 +194,39 @@
   #chatWorkspace .attach-row{border-top:1px solid var(--border);padding-top:14px}
   #attachHint,#saveNote{line-height:1.55}
 }
+
+/* Plain fenced prompts use the same reading width and type as the surrounding answer. */
+.msg-body .md-block{min-width:0;margin:12px 0 18px}
+.msg-body .md-prompt,.msg-body .md-prompt code{
+  font:inherit;
+  color:inherit;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  margin:0;
+  padding:0;
+  user-select:text;
+  -webkit-user-select:text;
+}
+.msg-body .md-block .md-code{white-space:pre-wrap;overflow-wrap:anywhere}
+.msg-body .md-block .block-copy{
+  display:block;
+  margin:0 0 8px auto;
+  user-select:none;
+  -webkit-user-select:none;
+}
+#chatWorkspace #photoFeedback,#chatWorkspace #sendWarning{
+  background:#f2f6ff;
+  border-radius:10px;
+  color:#425eac;
+  font-size:14px;
+  padding:10px 12px;
+  overflow-wrap:anywhere;
+}
+#chatWorkspace #photoFeedback.error,#chatWorkspace #sendWarning{
+  color:#953e2e;
+  background:#fff2ee;
+}
+#attachPreview:not(:empty){margin:0;row-gap:14px}
+#attachPreview .attach-caption{color:#415983;font-size:13px}
+#attachPreview .attach-thumb{margin:0 6px 14px 0}
+#attachPreview .attach-thumb button{width:28px;height:28px;font-size:17px}

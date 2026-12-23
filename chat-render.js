@@ -49,9 +49,24 @@ function renderAssistantMarkdown(body, source) {
       const closePattern = new RegExp('^\\s*' + (marker === tick ? tick : '~') + '{3,}\\s*$');
       while (i < lines.length && !closePattern.test(lines[i])) { code.push(lines[i]); i++; }
       if (i < lines.length) i++;
-      const pre = document.createElement('pre'); pre.className = 'md-code';
+      const language = fence[2].trim().split(/\s+/)[0];
+      const isText = !language || /^(text|plain|plaintext|txt|prompt|markdown|md|中文|提示词|文本)$/i.test(language);
+      const block = document.createElement('div');
+      block.className = 'md-block';
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'msg-copy block-copy';
+      copy.dataset.action = 'copy-block';
+      copy.dataset.defaultText = isText ? '复制这段' : '复制代码';
+      copy.textContent = copy.dataset.defaultText;
+      const pre = document.createElement('pre');
+      pre.className = isText ? 'md-prompt' : 'md-code';
       const codeEl = document.createElement('code'); codeEl.textContent = code.join('\n');
-      pre.append(codeEl); body.append(pre); continue;
+      pre.append(codeEl);
+      if (codeEl.textContent.trim()) block.append(copy);
+      block.append(pre);
+      body.append(block);
+      continue;
     }
     const heading = /^\s{0,3}(#{1,3})\s+(.+?)\s*#*\s*$/.exec(line);
     if (heading) { const el = document.createElement('h' + heading[1].length); el.className = 'md-heading'; appendInlineMarkdown(el, heading[2]); body.append(el); i++; continue; }

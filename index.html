@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><meta name="theme-color" content="#f5f7fb"><meta name="description" content="个人使用的 Grsai 与 Momo 双服务商 AI Studio（v18.6 双服务商）"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>AI Studio · 多服务商 · v18.6.0</title>
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#f5f7fb"><meta name="description" content="个人使用的 Grsai 与 Momo 双服务商 AI Studio（v18.6.1 图片上传与分段复制）"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>AI Studio · 多服务商 · v18.6.1</title>
 <style>
 :root{color-scheme:light;--bg:#f5f7fb;--panel:#fff;--panel2:#f1f4fa;--text:#202638;--muted:#687386;--accent:#5b75d6;--accent2:#7893e8;--border:#e1e6ef;--good:#21865f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
@@ -280,11 +280,11 @@ body.screen-view #clearBtn{display:none}
 #imageLightbox .lightbox-actions,#imageLightbox button{touch-action:manipulation}
 #videoWorkspace [hidden],.settings-panel [hidden],#chatWorkspace [hidden]{display:none!important}
 #apiMode,#modelSelect{font-size:14px;text-overflow:ellipsis}
-</style><link rel="stylesheet" href="./chat-render.css?v=18.5.0">
+</style><link rel="stylesheet" href="./chat-render.css?v=18.6.1">
 <link rel="stylesheet" href="./chat-navigation.css?v=18.5.0">
 </head>
 <body><main class="app">
-<header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub"><span class="brand-description">文字对话 · 图片生成 · WAN 3.0 视频创作 · 手机截图助手</span> <span class="build-version">v18.6.0</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
+<header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub"><span class="brand-description">文字对话 · 图片生成 · WAN 3.0 视频创作 · 手机截图助手</span> <span class="build-version">v18.6.1</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
 <nav class="workspace-nav" aria-label="创作工作区"><button class="secondary" id="chatViewBtn" type="button" aria-current="page">文字 / 图片</button><button class="secondary" id="videoViewBtn" type="button">视频创作</button><button class="secondary" id="screenViewBtn" type="button">屏幕助手</button></nav>
 <div class="session-backdrop" id="sessionBackdrop"></div><aside class="session-drawer" id="sessionDrawer" aria-label="会话与资料管理"><div class="session-drawer-head"><strong>会话与资料管理</strong><button class="secondary" id="sessionCloseBtn" type="button">关闭</button></div><button id="newSessionBtn" type="button" class="session-new-btn">＋ 新建会话</button><input id="sessionSearch" class="session-search" type="search" placeholder="搜索所有会话和消息…" autocomplete="off"><div class="session-tools"><button class="secondary" id="archivedViewBtn" type="button">查看归档</button><button class="secondary" id="favoritesViewBtn" type="button">收藏夹</button></div><div id="sessionList" class="session-list"></div><div id="favoriteList" class="favorite-list" hidden></div><div class="session-data-tools"><div class="export-controls"><select id="sessionExportFormat" aria-label="导出格式"><option value="md">Markdown</option><option value="txt">TXT 文本</option></select><button class="secondary" id="exportCurrentBtn" type="button">导出当前</button><button class="secondary" id="exportAllBtn" type="button">导出全部</button></div><div class="backup-controls"><button class="secondary" id="backupDataBtn" type="button">备份所有资料</button><button class="secondary" id="restoreDataBtn" type="button">恢复资料备份</button><input id="restoreDataFile" type="file" accept=".json,application/json" hidden></div></div><div class="session-drawer-foot">记录保存在当前浏览器。资料备份不包含 API Key；图片文件与生成图片不会写入备份，请单独下载保存。</div></aside><section class="panel settings-panel">
 <details class="settings-details" id="settingsDetails" open>
@@ -338,7 +338,9 @@ body.screen-view #clearBtn{display:none}
 <button class="secondary attach-main" id="attachBtn" type="button">＋ 上传图片识别</button><input id="imageFiles" type="file" accept="image/*" multiple hidden>
 <button class="secondary file-main" id="fileBtn" type="button">＋ 上传文件</button><input id="documentFiles" type="file" accept=".pdf,.txt,.md,.csv,.json,.xml,.html,.log,.yaml,.yml,.js,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.css,.sql,.sh,.toml,.ini,text/*,application/pdf" multiple hidden>
 <span class="hint" id="attachHint">文字聊天模式可上传图片识别；PDF 和文本文件请使用 Gemini 模式。</span>
-</div><div class="attach-preview" id="attachPreview"></div><form class="composer" id="chatForm"><textarea id="prompt" rows="1" aria-label="输入消息" placeholder="输入消息…" title="Enter 发送，Shift + Enter 换行" required></textarea><button id="sendBtn" type="submit">发送</button></form>
+</div>
+<div id="photoFeedback" role="status" hidden></div>
+<div class="attach-preview" id="attachPreview" aria-live="polite"></div><form class="composer" id="chatForm"><textarea id="prompt" rows="1" aria-label="输入消息" placeholder="输入消息…" title="Enter 发送，Shift + Enter 换行"></textarea><button id="sendBtn" type="submit">发送</button></form>
 <div class="note" id="sendWarning" role="alert" hidden></div>
 <div class="note" id="saveNote">记录仅保存在此浏览器。请勿在公共设备上记住 API Key。</div></section>
 
@@ -396,7 +398,7 @@ body.screen-view #clearBtn{display:none}
 </div>
 <script src="./lightbox-zoom.js"></script>
 <script src="./chat-navigation.js?v=18.5.0"></script>
-<script src="./chat-render.js"></script>
+<script src="./chat-render.js?v=18.6.1"></script>
 <script>
 const $=id=>document.getElementById(id);
 const state={messages:[],modelIds:[],pendingImages:[],pendingFiles:[]};
@@ -771,6 +773,11 @@ $('sessionBackdrop').addEventListener('click',()=>document.body.classList.remove
 $('newSessionBtn').addEventListener('click',createSession);
 
 $('messages').addEventListener('click',e=>{
+ const blockButton=e.target.closest('button[data-action="copy-block"]');
+ if(blockButton){
+  const source=blockButton.closest('.md-block').querySelector('code');
+  copyText(source.textContent,blockButton,source);return;
+ }
  const copyButton=e.target.closest('button[data-action="copy-message"]');
  if(copyButton){const message=copyButton.closest('.msg');if(message)copyMessageText(message,copyButton);return}
  const favoriteButton=e.target.closest('button[data-action="favorite-message"]');if(!favoriteButton)return;
@@ -891,6 +898,7 @@ function sendWarning(t){
  status(t);
  $('sendWarning').textContent=t;
  $('sendWarning').hidden=false;
+ $('sendWarning').scrollIntoView({block:'nearest',behavior:'instant'});
 }
 for(const id of ['apiMode','manualModel','modelSelect','apiKey','activeProvider','grsaiNode','imageFiles','documentFiles']){
  $(id).addEventListener('change',()=>$('sendWarning').hidden=true);
@@ -916,6 +924,9 @@ function explainApiError(message){
 async function copyMessageText(messageEl,button){
  const body=messageEl.querySelector('.msg-body');
  const content=body?.dataset.rawContent??body?._rawContent??body?.textContent??'';
+ return copyText(content,button,body);
+}
+async function copyText(content,button,source){
  if(!content.trim()){button.textContent='暂无文字';return}
  let copied=false;
  try{
@@ -930,9 +941,12 @@ async function copyMessageText(messageEl,button){
   try{copied=document.execCommand('copy')}catch(e){copied=false}
   area.remove();
  }
- if(!copied){button.textContent='复制失败';return}
+ if(!copied&&source){
+  const range=document.createRange();range.selectNodeContents(source);
+  const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+ }
  if(button._copyTimer)clearTimeout(button._copyTimer);
- button.textContent='已复制';button.classList.add('copied');
+ button.textContent=copied?'已复制':'已选中，请手动复制';button.classList.toggle('copied',copied);
  button._copyTimer=setTimeout(()=>{button.textContent=button.dataset.defaultText||'复制全文';button.classList.remove('copied')},1800);
 }
 function addMessage(role,content='',meta={}){
@@ -986,6 +1000,7 @@ function updateChatContext(){
  if(stateEl){stateEl.textContent=requestInProgress?'正在请求…':'就绪';stateEl.classList.toggle('busy',requestInProgress)}
 }
 function refreshModeGuidance(){
+ updatePhotoPrompt();
  const mode=$('apiMode')?.value||'chat',button=$('attachBtn'),hint=$('attachHint');
  if(!button||!hint)return;
  const grsai=providerId()==='grsai',image=mode==='images',gpt=/gpt[-_]?image/i.test(selectedModel());
@@ -1149,48 +1164,111 @@ $('testBtn').onclick=async()=>{
  }catch(e){status('测试失败：'+e.message)}
 };
 
-function fileToDataUrl(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('读取图片失败'));reader.readAsDataURL(file)})}
-$('attachBtn').addEventListener('click',()=>$('imageFiles').click());
-$('imageFiles').addEventListener('change',async()=>{
- const files=Array.from($('imageFiles').files||[]);$('imageFiles').value='';
- let added=0;
- for(const file of files){
-  if(state.pendingImages.length>=4){status('最多添加 4 张图片');break}
-  if(!file.type.startsWith('image/')){status('已跳过非图片文件：'+file.name);continue}
-  if(file.size>10*1024*1024){status('单张图片不能超过 10MB：'+file.name);continue}
-  const total=state.pendingImages.reduce((sum,item)=>sum+(item.size||0),0);
-  if(total+file.size>14*1024*1024){status('图片总大小不能超过 14MB，请减少图片数量或压缩图片。');break}
-  try{
-   const dataUrl=await fileToDataUrl(file);
-   state.pendingImages.push({name:file.name,mimeType:file.type||'image/jpeg',dataUrl,base64:dataUrl.split(',')[1]||'',size:file.size});
-   added++;
-  }catch(e){status('读取图片失败：'+e.message)}
- }
- renderPendingImages();
- if(added){
-  const mode=$('apiMode').value;
-  if(mode==='images'&&providerId()==='momo'){
-   $('apiMode').value='v1beta';$('apiMode').dispatchEvent(new Event('change',{bubbles:true}));
-   status('已添加图片。已切换到 Gemini 模式，可输入图片修改要求。');
-  }else if(mode==='chat'){
-   status('已添加 '+state.pendingImages.length+' 张图片。当前文字模型需支持视觉输入，输入问题后即可识图。');
-  }else{
-   status('已添加 '+state.pendingImages.length+' 张图片。输入修改要求后发送即可。');
+function fileToDataUrl(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=reader.onabort=()=>reject(new Error('照片读取中断，请重新选择。'));reader.readAsDataURL(file)})}
+let readingPhotos=false;
+function canAskWithPhoto(){
+ return isGeminiChat()||($('apiMode').value==='chat'&&!(providerId()==='grsai'&&isGrsaiImage(selectedModel())));
+}
+function photoPrompt(){
+ if(!canAskWithPhoto()||!state.pendingImages.length||state.pendingFiles.length)return '';
+ return state.pendingImages.length===1?'请描述并分析这张图片。':'请逐张描述并分析这些图片。';
+}
+function updatePhotoPrompt(){
+ const defaultPrompt=photoPrompt();
+ $('prompt').placeholder=defaultPrompt||'输入消息…';
+ const label=$('attachPreview').querySelector('.photo-count');
+ if(label)label.textContent='已选 '+state.pendingImages.length+' / 4 张'+(state.pendingImages.some(item=>item.converted)?'（已转为 JPEG 副本）':'')+' · '+(defaultPrompt?'点发送识图，也可输入问题':'输入要求后点发送');
+}
+function photoFeedback(text,error=false){
+ const note=$('photoFeedback');
+ note.textContent=text;note.hidden=!text;note.classList.toggle('error',error);
+}
+async function preparePhoto(file,remaining){
+ if(!file.size)throw new Error('文件为空，请先把照片下载到手机。');
+ if(remaining<=0)throw new Error('已达到 14 MB 总大小限制，请移除部分图片。');
+ // Some phone galleries send a blank MIME type or application/octet-stream.
+ const bytes=new Uint8Array(await file.slice(0,16).arrayBuffer());
+ const head=String.fromCharCode(...bytes);
+ let mime=bytes[0]===255&&bytes[1]===216&&bytes[2]===255?'image/jpeg':
+  bytes[0]===137&&head.slice(1,4)==='PNG'?'image/png':
+  head.startsWith('RIFF')&&head.slice(8,12)==='WEBP'?'image/webp':'';
+ const original=mime&&file.type!==mime?file.slice(0,file.size,mime):file;
+ const url=URL.createObjectURL(original);
+ const img=new Image();
+ let blob=original;
+ try{
+  img.src=url;
+  try{await img.decode()}catch{
+   throw new Error('无法读取照片，请先下载原图，或转为 JPG、PNG 后重试。');
   }
+  const limit=Math.min(10*1024*1024,remaining);
+  if(!mime||file.size>limit){
+   // The original stays on the phone. Resize only the copy sent with this request.
+   const canvas=document.createElement('canvas');
+   const scale=Math.min(1,2560/Math.max(img.naturalWidth,img.naturalHeight));
+   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+   canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+   const ctx=canvas.getContext('2d');
+   if(!ctx)throw new Error('手机内存不足，请选较小的照片。');
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.9));
+   canvas.width=canvas.height=0;
+   if(!blob||blob.size>limit)throw new Error('处理后仍超出大小限制，请减少张数或选择较小的图片。');
+   mime=blob.type;
+  }
+ }finally{URL.revokeObjectURL(url);img.removeAttribute('src')}
+ const dataUrl=await fileToDataUrl(blob);
+ if(!dataUrl.startsWith('data:'+mime+';base64,'))throw new Error('文件读取不完整，请重新选择。');
+ return {name:file.name||'照片',mimeType:mime,dataUrl,base64:dataUrl.split(',')[1],size:blob.size,converted:blob!==original};
+}
+$('attachBtn').addEventListener('click',()=>$('imageFiles').click());
+$('imageFiles').addEventListener('change',async event=>{
+ const input=event.currentTarget,files=Array.from(input.files||[]);
+ if(!files.length||readingPhotos||requestInProgress)return;
+ const warnings=[],session=activeSessionId;
+ const follow=$('attachBtn').getBoundingClientRect().bottom<=window.innerHeight;
+ readingPhotos=true;
+ $('sendBtn').disabled=$('attachBtn').disabled=$('fileBtn').disabled=true;
+ try{
+  for(const [index,file] of files.entries()){
+   if(state.pendingImages.length>=4){warnings.push('一次最多 4 张，剩余照片未添加。');break}
+   photoFeedback('正在读取照片 '+(index+1)+' / '+files.length+'…');
+   const total=state.pendingImages.reduce((sum,item)=>sum+(item.size||0),0);
+   try{
+    const image=await preparePhoto(file,14*1024*1024-total);
+    if(activeSessionId!==session){warnings.push('会话已切换，请重新选图。');break}
+    state.pendingImages.push(image);
+    renderPendingImages();
+   }catch(e){warnings.push((file.name||'照片')+' · '+e.message)}
+  }
+  if(state.pendingImages.length&&$('apiMode').value==='images'&&providerId()==='momo'){
+   $('apiMode').value='v1beta';$('apiMode').dispatchEvent(new Event('change',{bubbles:true}));
+  }
+ }finally{
+  input.value='';readingPhotos=false;
+  $('sendBtn').disabled=requestInProgress;
+  $('attachBtn').disabled=$('fileBtn').disabled=false;
+  photoFeedback(warnings.join(' '),warnings.length>0);
+  renderPendingImages();
+  if(follow&&session===activeSessionId)$('chatForm').scrollIntoView({block:'nearest',behavior:'instant'});
  }
 });
-function clearPendingImages(){state.pendingImages=[];renderPendingImages()}
+function clearPendingImages(){state.pendingImages=[];photoFeedback('');renderPendingImages()}
 const TEXT_FILE_EXTS=new Set(['txt','md','csv','json','xml','html','log','yaml','yml','js','ts','tsx','jsx','py','java','c','cpp','h','css','sql','sh','toml','ini']);
 function formatFileSize(bytes){return bytes<1024*1024?(bytes/1024).toFixed(0)+' KB':(bytes/1024/1024).toFixed(1)+' MB'}
 function fileExt(name){return (name.split('.').pop()||'').toLowerCase()}
 function renderPendingImages(){
  const box=$('attachPreview');box.replaceChildren();
- if(state.pendingImages.length){const label=document.createElement('div');label.className='attach-caption';label.textContent=($('apiMode').value==='chat'||isGeminiChat()?'本次识图附件（':'本次修改使用的图片（')+state.pendingImages.length+'/4）';box.append(label)}
+ if(state.pendingImages.length){
+  const label=document.createElement('div');label.className='attach-caption photo-count';box.append(label);
+ }
+ updatePhotoPrompt();
  state.pendingImages.forEach((item,index)=>{
   const wrap=document.createElement('div');wrap.className='attach-thumb';
   const img=document.createElement('img');img.src=item.dataUrl;img.alt=item.name;
   const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','移除图片');
-  remove.onclick=()=>{state.pendingImages.splice(index,1);renderPendingImages()};
+  remove.onclick=()=>{state.pendingImages.splice(index,1);photoFeedback('');renderPendingImages()};
   const name=document.createElement('span');name.className='attach-name';name.textContent=item.name;
   wrap.append(img,remove,name);box.append(wrap);
  });
@@ -1621,7 +1699,10 @@ async function generateImage(prompt, model, referenceImages=[], files=[], tracke
  status('图片生成成功：'+model+'，收到 '+count+' 张图片。');
 }
 $('chatForm').addEventListener('submit',async e=>{
- e.preventDefault();$('sendWarning').hidden=true;if(requestInProgress){sendWarning('上一条请求仍在进行，请等待完成。');return}const text=$('prompt').value.trim(),model=selectedModel();if(!text)return;
+ e.preventDefault();$('sendWarning').hidden=true;if(requestInProgress){sendWarning('上一条请求仍在进行，请等待完成。');return}
+ if(readingPhotos){sendWarning('正在读取照片，请稍候。');return}
+ const text=$('prompt').value.trim()||photoPrompt(),model=selectedModel();
+ if(!text){sendWarning(state.pendingImages.length?'请输入对图片的具体要求。':'请先输入消息或选择照片。');return}
  if(!model){sendWarning('请先获取模型列表并选择模型，或手动填写模型 ID。');return}
  let h,endpoint;try{h=headers()}catch(err){sendWarning(err.message);return}
  let mode=$('apiMode').value;
@@ -2000,7 +2081,7 @@ $('screenClearBtn').addEventListener('click',clearScreenImage);
 $('screenOpenChatBtn').addEventListener('click',()=>setWorkspace('chat'));
 $('screenAskBtn').addEventListener('click',()=>{
  if(!screenLatestImage){screenStatus('请先从相册选择一张手机截图。');return}
- if(requestInProgress){screenStatus('当前 AI 请求仍在进行，请等待完成。');return}
+ if(requestInProgress||readingPhotos){screenStatus('正在处理上一条请求或图片，请稍后再试。');return}
  if(($('apiMode').value!=='chat'&&!isGeminiChat())||isGrsaiImage(selectedModel())){screenStatus('请先选择文字聊天或 Grsai Gemini 原生对话，并使用视觉模型。');return}
  const model=selectedModel();if(!model){screenStatus('请先获取并选择支持视觉输入的聊天模型。');return}
  if(state.pendingImages.length||state.pendingFiles.length){screenStatus('文字 / 图片对话区已有待发送附件，请先发送或移除，避免混淆。');return}
