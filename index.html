@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><meta name="theme-color" content="#f5f7fb"><meta name="description" content="个人使用的 Grsai 与 Momo 双服务商 AI Studio（v18.5 长对话阅读）"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>AI Studio · 多服务商 · v18.5.0</title>
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#f5f7fb"><meta name="description" content="个人使用的 Grsai 与 Momo 双服务商 AI Studio（v18.6 双服务商）"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>AI Studio · 多服务商 · v18.6.0</title>
 <style>
 :root{color-scheme:light;--bg:#f5f7fb;--panel:#fff;--panel2:#f1f4fa;--text:#202638;--muted:#687386;--accent:#5b75d6;--accent2:#7893e8;--border:#e1e6ef;--good:#21865f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
@@ -278,11 +278,13 @@ body.screen-view #clearBtn{display:none}
 #imageLightbox{touch-action:none;overflow:hidden;overscroll-behavior:contain}
 #imageLightbox img{touch-action:none!important;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;transform-origin:center center;will-change:transform}
 #imageLightbox .lightbox-actions,#imageLightbox button{touch-action:manipulation}
+#videoWorkspace [hidden],.settings-panel [hidden],#chatWorkspace [hidden]{display:none!important}
+#apiMode,#modelSelect{font-size:14px;text-overflow:ellipsis}
 </style><link rel="stylesheet" href="./chat-render.css?v=18.5.0">
 <link rel="stylesheet" href="./chat-navigation.css?v=18.5.0">
 </head>
 <body><main class="app">
-<header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub"><span class="brand-description">文字对话 · 图片生成 · WAN 3.0 视频创作 · 手机截图助手</span> <span class="build-version">v18.5.0</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
+<header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub"><span class="brand-description">文字对话 · 图片生成 · WAN 3.0 视频创作 · 手机截图助手</span> <span class="build-version">v18.6.0</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
 <nav class="workspace-nav" aria-label="创作工作区"><button class="secondary" id="chatViewBtn" type="button" aria-current="page">文字 / 图片</button><button class="secondary" id="videoViewBtn" type="button">视频创作</button><button class="secondary" id="screenViewBtn" type="button">屏幕助手</button></nav>
 <div class="session-backdrop" id="sessionBackdrop"></div><aside class="session-drawer" id="sessionDrawer" aria-label="会话与资料管理"><div class="session-drawer-head"><strong>会话与资料管理</strong><button class="secondary" id="sessionCloseBtn" type="button">关闭</button></div><button id="newSessionBtn" type="button" class="session-new-btn">＋ 新建会话</button><input id="sessionSearch" class="session-search" type="search" placeholder="搜索所有会话和消息…" autocomplete="off"><div class="session-tools"><button class="secondary" id="archivedViewBtn" type="button">查看归档</button><button class="secondary" id="favoritesViewBtn" type="button">收藏夹</button></div><div id="sessionList" class="session-list"></div><div id="favoriteList" class="favorite-list" hidden></div><div class="session-data-tools"><div class="export-controls"><select id="sessionExportFormat" aria-label="导出格式"><option value="md">Markdown</option><option value="txt">TXT 文本</option></select><button class="secondary" id="exportCurrentBtn" type="button">导出当前</button><button class="secondary" id="exportAllBtn" type="button">导出全部</button></div><div class="backup-controls"><button class="secondary" id="backupDataBtn" type="button">备份所有资料</button><button class="secondary" id="restoreDataBtn" type="button">恢复资料备份</button><input id="restoreDataFile" type="file" accept=".json,application/json" hidden></div></div><div class="session-drawer-foot">记录保存在当前浏览器。资料备份不包含 API Key；图片文件与生成图片不会写入备份，请单独下载保存。</div></aside><section class="panel settings-panel">
 <details class="settings-details" id="settingsDetails" open>
@@ -291,7 +293,7 @@ body.screen-view #clearBtn{display:none}
 <div class="settings">
 <div class="field wide"><label for="activeProvider">当前服务商</label><select id="activeProvider"><option value="grsai">Grsai（主服务商）</option><option value="momo">Momo API（备用）</option></select><div class="hint">切换服务商会自动切换对应的 API 地址、Key 和模型缓存；两家配置互相独立。</div></div>
  <div class="field wide" id="grsaiNodeField"><label for="grsaiNode">Grsai 节点</label><select id="grsaiNode"><option value="china">国内直连 · grsai.dakka.com.cn</option><option value="global">全球节点 · grsaiapi.com</option></select><div class="hint">两个节点均保存在本机，可随时切换。</div></div>
- <div class="field wide"><label for="baseUrl">当前服务商 API Base URL</label><input id="baseUrl" value="https://api.momoapi.icu/v1" placeholder="https://你的API域名/v1" autocomplete="url"><div class="hint">填写 https://api.momoapi.icu 或 https://api.momoapi.icu/v1 均可；不要填写具体接口路径。网页会分别拼接 OpenAI 兼容路径和 Gemini 原生路径。</div></div>
+ <div class="field wide"><label for="baseUrl">当前服务商 API Base URL</label><input id="baseUrl" value="https://api.momoapi.icu/v1" placeholder="https://你的API域名/v1" autocomplete="url"><div id="endpointHint" class="hint">跟随当前节点。</div></div>
 <div class="field wide"><label for="apiKey">当前服务商 API Key</label><input id="apiKey" type="password" placeholder="粘贴当前服务商 API Key" autocomplete="off"><div class="hint">API Key 仅保存在本机浏览器 localStorage，不进入 GitHub、资料备份或设置导出文件。请勿在公共设备使用。</div></div>
 <div class="field wide key-usage-panel">
  <div class="key-usage-head"><div><strong id="keyUsageTitle">Key 用量管理</strong><span id="keyUsageSubtitle">查询当前 API Key 的已用额度与剩余额度</span></div><button id="queryKeyUsageBtn" class="secondary" type="button">刷新用量</button></div>
@@ -304,11 +306,11 @@ body.screen-view #clearBtn{display:none}
  </div>
  <div id="keyUsageResult" class="key-usage-result"><span class="key-usage-empty">填写 API Key 后，点击「查询用量」查看余额。</span></div>
 </div>
-<div class="field wide"><label for="apiMode">调用模式</label><select id="apiMode"><option value="chat">文字聊天（/v1/chat/completions）</option><option value="v1beta">Gemini 原生（推荐）：/v1beta/models/{model}:generateContent</option><option value="v1">Gemini 兼容：/v1/models/{model}:generateContent</option><option value="images">OpenAI 图片接口（DALL·E / GPT Image 等）</option></select><div class="hint">按 New API 官方路由区分协议：文字聊天用 /v1/chat/completions；Gemini 图片优先用 /v1beta/models/{model}:generateContent；通用图片接口主要面向 DALL·E / GPT Image。</div></div>
-<div class="field"><label for="aspectRatio">图片比例（Gemini）</label><select id="aspectRatio"><option value="3:4">3:4 竖图</option><option value="1:1">1:1 方图</option><option value="4:3">4:3 横图</option><option value="9:16">9:16 竖屏</option><option value="16:9">16:9 横屏</option></select></div>
-<div class="field"><label for="imageSize">图片尺寸（Gemini）</label><select id="imageSize"><option value="">默认</option><option value="1K">1K</option><option value="2K">2K</option><option value="4K">4K</option></select></div>
+<div class="field wide"><label for="apiMode">调用模式</label><select id="apiMode"><option value="chat">文字聊天（/v1/chat/completions）</option><option value="v1beta">Gemini 原生（推荐）：/v1beta/models/{model}:generateContent</option><option value="v1">Gemini 兼容：/v1/models/{model}:generateContent</option><option value="images">OpenAI 图片接口（DALL·E / GPT Image 等）</option></select><div id="modeHint" class="hint">选择调用模式。</div></div>
+<div class="field"><label for="aspectRatio">图片比例</label><select id="aspectRatio"><option value="3:4">3:4 竖图</option><option value="1:1">1:1 方图</option><option value="4:3">4:3 横图</option><option value="9:16">9:16 竖屏</option><option value="16:9">16:9 横屏</option></select></div>
+<div class="field"><label for="imageSize">图片尺寸</label><select id="imageSize"><option value="">默认</option><option value="1K">1K</option><option value="2K">2K</option><option value="4K">4K</option></select></div>
 
-<div class="field wide"><label for="modelSelect">模型列表（文字模式读取 /v1/models；Gemini 模式读取 /v1beta/models）</label><select id="modelSelect"><option value="">请先获取模型列表，或在下方手动填写</option></select></div>
+<div class="field wide"><label for="modelSelect">当前模式的模型列表</label><select id="modelSelect"><option value="">请先获取模型列表，或在下方手动填写</option></select></div>
 <div class="field wide"><label for="manualModel">手动模型 ID（可选；填写后优先使用）</label><input id="manualModel" placeholder="例如：服务商模型列表中返回的 id"><div class="hint">建议优先使用模型列表返回的 id。模型名称是否可用由服务商账户、分组和渠道决定。</div></div>
 <div class="field"><label for="temperature">Temperature</label><input id="temperature" type="number" min="0" max="2" step="0.1" value="0.7"></div>
 <div class="field"><label for="maxTokens">最大输出 Token（可选）</label><input id="maxTokens" type="number" min="1" step="1" placeholder="留空使用默认值"></div>
@@ -337,6 +339,7 @@ body.screen-view #clearBtn{display:none}
 <button class="secondary file-main" id="fileBtn" type="button">＋ 上传文件</button><input id="documentFiles" type="file" accept=".pdf,.txt,.md,.csv,.json,.xml,.html,.log,.yaml,.yml,.js,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.css,.sql,.sh,.toml,.ini,text/*,application/pdf" multiple hidden>
 <span class="hint" id="attachHint">文字聊天模式可上传图片识别；PDF 和文本文件请使用 Gemini 模式。</span>
 </div><div class="attach-preview" id="attachPreview"></div><form class="composer" id="chatForm"><textarea id="prompt" rows="1" aria-label="输入消息" placeholder="输入消息…" title="Enter 发送，Shift + Enter 换行" required></textarea><button id="sendBtn" type="submit">发送</button></form>
+<div class="note" id="sendWarning" role="alert" hidden></div>
 <div class="note" id="saveNote">记录仅保存在此浏览器。请勿在公共设备上记住 API Key。</div></section>
 
 <section class="video-workspace" id="videoWorkspace" aria-label="视频创作工作区">
@@ -345,8 +348,9 @@ body.screen-view #clearBtn{display:none}
    <h2>WAN 3.0 视频生成</h2>
    <div class="video-warning">支持文生视频与图生视频。参考图片最多 10 张，支持 JPG、PNG、WebP；图片只在本次生成请求中使用，不会写入聊天记录或长期保存。首尾帧、音频和参考视频将在后续阶段加入。</div>
    <div class="video-form" style="margin-top:12px">
-    <div class="field wide"><label for="videoBaseUrl">Grsai API 节点</label><select id="videoBaseUrl"><option value="https://grsaiapi.com">全球节点 · grsaiapi.com</option><option value="https://grsai.dakka.com.cn">国内直连 · grsai.dakka.com.cn</option></select></div>
-    <div class="field wide"><label for="videoApiKey">视频 API Key</label><input id="videoApiKey" type="password" placeholder="填写 Grsai API Key" autocomplete="off"><label class="video-inline"><input id="videoRememberKey" type="checkbox">仅在此设备记住视频 API Key</label></div>
+    <div class="field wide"><label for="videoSource">视频服务商 · Grsai</label><select id="videoSource"><option value="shared">使用 Grsai 主设置的节点和 Key</option><option value="own">单独设置视频节点和 Key</option></select><span class="video-muted" id="videoSourceHint"></span></div>
+    <div class="field wide" id="videoNodeField"><label for="videoBaseUrl">Grsai API 节点</label><select id="videoBaseUrl"><option value="https://grsaiapi.com">全球节点 · grsaiapi.com</option><option value="https://grsai.dakka.com.cn">国内直连 · grsai.dakka.com.cn</option></select></div>
+    <div class="field wide" id="videoKeyField"><label for="videoApiKey">视频 API Key</label><input id="videoApiKey" type="password" placeholder="填写 Grsai API Key" autocomplete="off"><label class="video-inline"><input id="videoRememberKey" type="checkbox">仅在此设备记住视频 API Key</label></div>
     <div class="field wide"><label for="videoPrompt">视频提示词</label><textarea id="videoPrompt" placeholder="描述场景、主体动作、镜头运动、光线、风格和声音……" required></textarea></div>
     <div class="field wide"><label>参考图片（可选，图生视频）</label><div class="video-image-tools"><button class="secondary" id="videoImagePickBtn" type="button">＋ 添加参考图片</button><button class="secondary" id="videoImageClearBtn" type="button">清空图片</button><input id="videoImageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><span class="video-muted" id="videoImageCount">尚未添加图片</span></div><div class="video-image-preview" id="videoImagePreview"></div><div class="video-muted">最多 10 张；支持 base64 传输。建议优先上传清晰主体图，图片总大小限制 14 MB。</div></div>
     <div class="field"><label for="videoAspect">画面比例</label><select id="videoAspect"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option><option>3:4</option><option>21:9</option></select></div>
@@ -354,7 +358,7 @@ body.screen-view #clearBtn{display:none}
     <div class="field"><label for="videoDuration">视频时长</label><select id="videoDuration"><option value="2">2 秒</option><option value="3">3 秒</option><option value="4">4 秒</option><option value="5">5 秒</option><option value="6">6 秒</option><option value="7">7 秒</option><option value="8">8 秒</option><option value="9">9 秒</option><option value="10" selected>10 秒</option><option value="11">11 秒</option><option value="12">12 秒</option><option value="13">13 秒</option><option value="14">14 秒</option><option value="15">15 秒</option><option value="16">16 秒</option><option value="17">17 秒</option><option value="18">18 秒</option><option value="19">19 秒</option><option value="20">20 秒</option><option value="21">21 秒</option><option value="22">22 秒</option><option value="23">23 秒</option><option value="24">24 秒</option><option value="25">25 秒</option><option value="26">26 秒</option><option value="27">27 秒</option><option value="28">28 秒</option><option value="29">29 秒</option><option value="30">30 秒</option></select></div>
     <div class="field"><label for="videoSeed">随机种子（可选）</label><input id="videoSeed" type="number" step="1" placeholder="留空随机"></div>
     <div class="field wide"><label class="video-inline"><input id="videoRememberSettings" type="checkbox" checked>记住非敏感视频设置</label></div>
-    <div class="field wide"><button id="videoGenerateBtn" type="button">生成视频</button><div class="video-status" id="videoStatus" aria-live="polite">请填写视频 API Key 和提示词。</div></div>
+    <div class="field wide"><button id="videoGenerateBtn" type="button">生成视频</button><div class="video-status" id="videoStatus" aria-live="polite">请确认 Grsai 配置并填写视频提示词。</div></div>
    </div>
   </div>
   <div class="video-card">
@@ -401,7 +405,7 @@ let requestInProgress=false;
 // 自动保存页面设置和最近对话；API Key 默认不保存，勾选后才写入本机浏览器存储。
 const SAVE_KEY='momo_api_chat_v5_settings';
 const CHAT_KEY='momo_api_chat_v5_history';
-const CONFIG_FIELDS=['baseUrl','apiMode','aspectRatio','imageSize','modelSelect','manualModel','temperature','maxTokens','systemPrompt'];
+const CONFIG_FIELDS=['apiMode','aspectRatio','imageSize','modelSelect','manualModel','temperature','maxTokens','systemPrompt'];
 // API 地址与 Key 为全局设置；调用模式、模型和生成参数按会话独立保存。
 const SESSION_CONFIG_FIELDS=['apiMode','aspectRatio','imageSize','temperature','maxTokens','systemPrompt'];
 const PROVIDER_STORE_KEY='momo_ai_studio_providers_v18';
@@ -434,21 +438,30 @@ function saveProviderProfile(){
  }
  persistProviderConfig();
 }
+function resetUsage(){
+ window.lastKeyUsageData=null;
+ $('keyUsageResult').textContent='点击「刷新用量」查看当前 Key 的余额。';
+}
 function updateKeyUsageProviderUI(){
+ resetUsage();
  const grsai=providerId()==='grsai';
  $('keyUsageTitle').textContent=grsai?'Grsai 积分余额':'Key 用量管理';
  $('keyUsageSubtitle').textContent=grsai?'查询当前 Grsai API Key 的可用积分':'查询当前 Momo API Key 的已用额度与剩余额度';
  $('momoQuotaConfig').hidden=grsai;
 }
+const providerModes={
+ grsai:{chat:'文字聊天 / 识图',v1beta:'Gemini 原生 · 对话 / 文件',images:'图片生成 / 修改 · Nano Banana / GPT Image'},
+ momo:{chat:'文字聊天 / 识图',v1beta:'Gemini 原生 · 生图 / 文件',v1:'Gemini 兼容 · v1',images:'OpenAI 图片接口'}
+};
+function grsaiOrigin(){
+ return providerConfig.profiles.grsai.node==='global'?'https://grsaiapi.com':'https://grsai.dakka.com.cn';
+}
 function applyProviderProtocolUI(){
- const grsai=providerId()==='grsai',select=$('apiMode');
- ['v1beta','v1'].forEach(value=>{
-  const option=Array.from(select.options).find(item=>item.value===value);
-  if(option)option.disabled=grsai;
- });
- const imageOption=Array.from(select.options).find(item=>item.value==='images');
- if(imageOption)imageOption.disabled=false;
- if(grsai&&['v1beta','v1'].includes(select.value))select.value='chat';
+ const grsai=providerId()==='grsai',select=$('apiMode'),old=select.value;
+ select.replaceChildren(...Object.entries(providerModes[providerId()]).map(([id,label])=>new Option(label,id)));
+ select.value=Object.hasOwn(providerModes[providerId()],old)?old:'chat';
+ $('baseUrl').readOnly=grsai;
+ $('endpointHint').textContent=grsai?'地址跟随上方 Grsai 节点，无需手动修改。':'填写 Momo 服务地址，无需填写具体接口路径。';
  refreshModeGuidance();
 }
 function loadProviderProfile(id){
@@ -456,7 +469,7 @@ function loadProviderProfile(id){
  providerConfig.active=id==='momo'?'momo':'grsai';
  const p=providerConfig.profiles[providerConfig.active];
  $('activeProvider').value=providerConfig.active;
- $('baseUrl').value=p.baseUrl;
+ $('baseUrl').value=providerId()==='grsai'?grsaiOrigin():p.baseUrl;
  $('apiKey').value=p.apiKey||'';
  $('grsaiNode').value=p.node==='global'?'global':'china';
  $('grsaiNodeField').hidden=providerConfig.active!=='grsai';
@@ -475,17 +488,24 @@ function initProviderSettings(){
  loadProviderProfile(providerConfig.active);
 }
 $('activeProvider').addEventListener('change',()=>{
+ saveActiveSessionConfig();
  saveProviderProfile();
  loadProviderProfile($('activeProvider').value);
+ applySessionConfig(sessions.find(x=>x.id===activeSessionId));
+ renderSessionList();
  const name=providerConfig.active==='grsai'?'Grsai':'Momo API';
- status('已切换到 '+name+'。请确认该服务商的 API Key 和模型；视频模块将在后续阶段统一接入。');
+ status('已切换到 '+name+'。视频创作使用 Grsai。');
  activateModeModels($('apiMode').value,{autoFetch:!!$('apiKey').value.trim(),quiet:true});
 });
-$('grsaiNode').addEventListener('change',()=>{saveProviderProfile();status('Grsai 节点已切换：'+$('baseUrl').value)});
+$('grsaiNode').addEventListener('change',()=>{saveProviderProfile();resetUsage();syncVideoUI();activateModeModels($('apiMode').value,{quiet:true});status('Grsai 节点已切换：'+$('baseUrl').value)});
 $('baseUrl').addEventListener('change',saveProviderProfile);
 $('apiKey').addEventListener('change',saveProviderProfile);
-$('apiKey').addEventListener('input',()=>{if(providerConfig)providerConfig.profiles[providerConfig.active].apiKey=$('apiKey').value});
 
+
+$('apiKey').addEventListener('input',()=>{
+ resetUsage();
+ if(providerConfig)providerConfig.profiles[providerId()].apiKey=$('apiKey').value;
+});
 function safeStoreGet(key){try{return localStorage.getItem(key)}catch(e){return null}}
 function safeStoreSet(key,value){try{localStorage.setItem(key,value);return true}catch(e){return false}}
 function saveSettings(){
@@ -522,34 +542,42 @@ function normalizeSessionConfig(raw,fallback=null){
   config[id]=typeof value==='string'?value:(typeof fallback?.[id]==='string'?fallback[id]:($(id)?.value||''));
  });
  const choices={},input=source.modelChoices&&typeof source.modelChoices==='object'?source.modelChoices:(fallback?.modelChoices||{});
- ['chat','v1beta','v1','images'].forEach(mode=>{
-  const item=input[mode];
-  if(item&&typeof item.id==='string'&&item.id.trim())choices[mode]={id:item.id.trim(),manual:item.manual===true};
- });
+ // v18.5 saved unscoped choices. Adopt them only once for the active provider.
+ config.providerModes={};
+ for(const [provider,modes] of Object.entries(providerModes)){
+  const legacyOwner=config.apiMode==='v1'?'momo':providerId();
+  const mode=source.providerModes?.[provider]||(!source.providerModes&&provider===legacyOwner?config.apiMode:'chat');
+  config.providerModes[provider]=Object.hasOwn(modes,mode)?mode:'chat';
+  for(const key of Object.keys(modes)){
+   const scoped=provider+'::'+key;
+   const item=input[scoped]||(!source.providerModes&&provider===(key==='v1'?'momo':legacyOwner)?input[key]:null);
+   if(typeof item?.id==='string'&&item.id.trim())choices[scoped]={id:item.id.trim(),manual:item.manual===true};
+  }
+ }
  config.modelChoices=choices;return config;
 }
 function createSessionConfigSnapshot(){
  const config={};SESSION_CONFIG_FIELDS.forEach(id=>{const el=$(id);config[id]=el?el.value:''});
- const saved=readSavedSettings(),choices={};
- Object.entries(saved.modelsByMode||{}).forEach(([mode,item])=>{
-  if(['chat','v1beta','v1','images'].includes(mode)&&item&&typeof item.id==='string'&&item.id.trim())choices[mode]={id:item.id.trim(),manual:item.manual===true};
- });
+ const choices={};
+ config.providerModes={[providerId()]:config.apiMode};
  const mode=$('apiMode')?.value||'chat',manual=$('manualModel')?.value.trim()||'',selected=$('modelSelect')?.value.trim()||'',id=manual||selected;
- if(id)choices[mode]={id,manual:!!manual};config.modelChoices=choices;return config;
+ if(id)choices[modelListCacheKey(mode)]={id,manual:!!manual};config.modelChoices=choices;return config;
 }
 function saveActiveSessionConfig({captureModel=true,mode=$('apiMode').value,persist=true}={}){
  const session=sessions.find(x=>x.id===activeSessionId);if(!session)return;
  const config=normalizeSessionConfig(session.config,createSessionConfigSnapshot());
  SESSION_CONFIG_FIELDS.forEach(id=>{const el=$(id);if(el)config[id]=el.value});
- if(captureModel){const manual=$('manualModel').value.trim(),selected=$('modelSelect').value.trim(),id=manual||selected;if(id)config.modelChoices[mode]={id,manual:!!manual}}
+ config.providerModes[providerId()]=mode;
+ if(captureModel){const manual=$('manualModel').value.trim(),selected=$('modelSelect').value.trim(),id=manual||selected;if(id)config.modelChoices[modelListCacheKey(mode)]={id,manual:!!manual}}
  session.config=config;if(persist)persistSessions();
 }
 function applySessionConfig(session){
  if(!session)return;
  session.config=normalizeSessionConfig(session.config,createSessionConfigSnapshot());
- const config=session.config,mode=config.apiMode||'chat';
+ const config=session.config,mode=config.providerModes[providerId()]||'chat';
+ config.apiMode=mode;
  SESSION_CONFIG_FIELDS.forEach(id=>{const el=$(id);if(el)el.value=config[id]});
- const saved=config.modelChoices?.[mode]||readSavedSettings().modelsByMode?.[mode];
+ const saved=savedModel(mode,session);
  $('manualModel').value=saved?.manual&&saved.id?saved.id:'';
  $('modelSelect').replaceChildren(new Option('正在恢复此会话的模型…',''));
  refreshModeGuidance();updateChatContext();
@@ -599,7 +627,7 @@ function renderSessionList(){
   const select=document.createElement('button');select.type='button';select.className='session-select';
   const title=document.createElement('span');title.textContent=(session.title||'新会话')+(session.archivedAt?' · 已归档':'');
   const meta=document.createElement('span');meta.className='session-meta';meta.textContent=(session.messages||[]).length+' 条消息 · '+new Date(session.updatedAt||Date.now()).toLocaleDateString('zh-CN');
-  const sessionMode=session.config?.apiMode||'chat',sessionChoice=session.config?.modelChoices?.[sessionMode];
+  const sessionMode=session.config?.providerModes?.[providerId()]||'chat',sessionChoice=session.config?.modelChoices?.[modelListCacheKey(sessionMode)];
   const modeMeta=document.createElement('span');modeMeta.className='session-mode-meta';
   modeMeta.textContent=modeDisplayName(sessionMode)+' · '+(sessionChoice?.id||'未选择模型');
   select.append(title,meta,modeMeta);select.addEventListener('click',()=>switchSession(session.id));row.append(select);
@@ -826,12 +854,13 @@ if(safeStoreGet(SAVE_KEY))$('settingsDetails').open=false;
 restoreHistory();
 CONFIG_FIELDS.forEach(id=>{const el=$(id);if(el)el.addEventListener('change',saveSettings);if(el&&['baseUrl','manualModel','temperature','maxTokens','systemPrompt'].includes(id))el.addEventListener('input',saveSettings)});
 SESSION_CONFIG_FIELDS.filter(id=>id!=='apiMode').forEach(id=>{const el=$(id);if(el){el.addEventListener('change',()=>saveActiveSessionConfig());if(['temperature','maxTokens','systemPrompt'].includes(id))el.addEventListener('input',()=>saveActiveSessionConfig())}});
-$('modelSelect').addEventListener('change',()=>{rememberModelForMode();updateChatContext()});
-$('manualModel').addEventListener('input',()=>{rememberModelForMode();updateChatContext()});
-$('apiKey').addEventListener('input',()=>{if(providerConfig)providerConfig.profiles[providerConfig.active].apiKey=$('apiKey').value});
+$('modelSelect').addEventListener('change',()=>{rememberModelForMode();updateChatContext();refreshModeGuidance()});
+$('manualModel').addEventListener('input',()=>{rememberModelForMode();updateChatContext();refreshModeGuidance()});
+
 window.addEventListener('beforeunload',()=>saveActiveSessionConfig({captureModel:true,persist:true}));
 
 function cleanBase(){
+ if(providerId()==='grsai')return grsaiOrigin();
  let v=$('baseUrl').value.trim().replace(/\/+$/,'');
  if(!v)throw new Error('请填写 API Base URL');
  v=v.replace(/\/(chat\/completions|images\/generations|models)$/i,'');
@@ -858,6 +887,14 @@ function headers(){
  return {'Authorization':'Bearer '+key,'Content-Type':'application/json','Accept':'application/json'};
 }
 function status(t){$('status').textContent=t}
+function sendWarning(t){
+ status(t);
+ $('sendWarning').textContent=t;
+ $('sendWarning').hidden=false;
+}
+for(const id of ['apiMode','manualModel','modelSelect','apiKey','activeProvider','grsaiNode','imageFiles','documentFiles']){
+ $(id).addEventListener('change',()=>$('sendWarning').hidden=true);
+}
 function explainApiError(message){
  const raw=String(message||'未知错误'),lower=raw.toLowerCase();
  if(lower.includes('prompt or image unsafe')||lower.includes('image unsafe')||lower.includes('prompt unsafe')||lower.includes('safety policy'))
@@ -937,8 +974,10 @@ function selectedModel(){
  return manual||$('modelSelect').value.trim();
 }
 function modeDisplayName(mode=$('apiMode').value){
- return ({chat:providerId()==='grsai'?'Grsai 文字 / 视觉聊天':'文字聊天',v1beta:'Gemini 原生',v1:'Gemini 兼容',images:'OpenAI 图片接口'})[mode]||'未知模式';
+ return (providerId()==='grsai'?'Grsai':'Momo')+' · '+({chat:'聊天 / 识图',v1beta:'Gemini 原生',v1:'Gemini 兼容',images:'图片生成 / 修改'})[mode];
 }
+function isGrsaiImage(id){return /nano[-_]?banana|gpt[-_]?image/i.test(id)}
+function isGeminiChat(){return providerId()==='grsai'&&$('apiMode').value==='v1beta'}
 function updateChatContext(){
  const mode=$('apiMode')?.value||'chat',model=selectedModel()||'尚未选择模型';
  const modeEl=$('contextMode'),modelEl=$('contextModel'),stateEl=$('contextState');
@@ -949,17 +988,30 @@ function updateChatContext(){
 function refreshModeGuidance(){
  const mode=$('apiMode')?.value||'chat',button=$('attachBtn'),hint=$('attachHint');
  if(!button||!hint)return;
+ const grsai=providerId()==='grsai',image=mode==='images',gpt=/gpt[-_]?image/i.test(selectedModel());
+ $('fileBtn').hidden=grsai&&image;
+ for(const field of ['imageSize','aspectRatio']){
+  $(field).parentElement.hidden=grsai&&(!image||gpt);
+ }
+ $('modeHint').textContent=grsai?({
+  chat:'可使用 GPT、Gemini 等聊天模型。看图需选择支持视觉的模型。',
+  v1beta:'选择 Gemini 对话模型，可上传图片、文本和 PDF。PDF 支持取决于模型与渠道。',
+  images:gpt?'GPT Image 使用 1024 × 1024，支持上传参考图。':'选择 Nano Banana 或 GPT Image，上传原图后可直接修改。'
+ })[mode]:'文字聊天使用兼容接口，Gemini 支持图片生成、修改和文件提问。';
+ if(grsai){
+  button.textContent=image?'＋ 上传参考图':'＋ 上传图片识别';
+  hint.textContent=image?'最多 4 张参考图，直接输入修改要求。':mode==='chat'?'支持视觉模型识图、文本文件提问。PDF 请用 Gemini 原生。':'图片和文件将随本次提问发送，附件内容不写入聊天记录。';
+  return;
+ }
  if(mode==='chat'){
   button.textContent='＋ 上传图片识别';
-  hint.textContent=providerId()==='grsai'
-   ?'识图需选择视觉模型。Grsai 聊天暂不支持 PDF 和文本附件。'
-   :'文字聊天模式：图片将与问题一起发送，需选择支持视觉输入的模型。PDF 和文本文件请使用 Gemini 模式。';
+  hint.textContent='文字聊天模式需要支持视觉的模型。PDF 和文本文件请使用 Gemini 模式。';
  }else if(mode==='v1beta'||mode==='v1'){
   button.textContent='＋ 上传参考图';
   hint.textContent='Gemini 模式：上传参考图可进行识图、图片修改或生成；PDF 和文本文件也可一起分析。';
  }else{
   button.textContent='＋ 上传图片';
-  hint.textContent=providerId()==='grsai'?'Grsai 图片生成使用统一异步接口；当前已迁移 Nano Banana 与 GPT Image 文生图。图生图暂保留后续适配。':'OpenAI 图片接口主要用于图片生成；上传参考图会自动切换到 Gemini 模式。';
+  hint.textContent='上传参考图会切换到 Gemini 模式。';
  }
 }
 function finishChatRequest(){
@@ -974,6 +1026,7 @@ function setRequestBusy(value){
  requestInProgress=!!value;
  if(requestInProgress)window.chatReading?.begin();
  document.body.classList.toggle('request-busy',requestInProgress);
+ document.querySelector('.settings-content').inert=requestInProgress;
  updateChatContext();
 }
 function providerId(){return providerConfig?.active||'momo'}
@@ -994,10 +1047,22 @@ function rememberModelForMode(mode=$('apiMode').value){
  safeStoreSet(SAVE_KEY,JSON.stringify(cfg));
  saveActiveSessionConfig({captureModel:true,mode,persist:true});
 }
+function savedModel(mode,session=sessions.find(x=>x.id===activeSessionId)){
+ const key=modelListCacheKey(mode);
+ return session?.config?.modelChoices?.[key]||readSavedSettings().modelsByMode?.[key];
+}
+function idsForMode(mode,ids){
+ if(providerId()!=='grsai')return ids;
+ if(mode==='images')return ids.filter(isGrsaiImage);
+ if(mode==='v1beta')return ids.filter(id=>/gemini/i.test(id)&&!/image|banana/i.test(id));
+ return ids.filter(id=>!isGrsaiImage(id)&&!/^wan-|^veo|^happywan|^agnes-video|^gemini-.*-image/i.test(id));
+}
 function populateModelOptions(mode, ids){
  const sel=$('modelSelect');
- const session=sessions.find(x=>x.id===activeSessionId);
- const saved=readSavedSettings().modelsByMode?.[modelListCacheKey(mode)]||session?.config?.modelChoices?.[mode];
+ const saved=savedModel(mode);
+ ids=idsForMode(mode,ids);
+ // Keep a saved selection when the channel omits it instead of picking another billable model.
+ if(saved?.id&&!saved.manual&&!ids.includes(saved.id)&&idsForMode(mode,[saved.id]).length)ids=[saved.id,...ids];
  sel.replaceChildren();
  if(!Array.isArray(ids)||!ids.length){
   sel.add(new Option('该模式暂无可用模型列表',''));
@@ -1019,14 +1084,15 @@ async function fetchModelList({quiet=false}={}){
  const btn=$('modelsBtn');
  try{
   btn.disabled=true;
-  const mode=$('apiMode').value,requestSessionId=activeSessionId;
+  const mode=$('apiMode').value,requestSessionId=activeSessionId,cacheKey=modelListCacheKey(mode);
   const key=$('apiKey').value.trim();
   if(!key)throw new Error('请先填写 API Key');
   const url=modelListUrl(mode);
   if(!quiet)status('正在读取模型列表：GET '+url);
   const res=await apiFetch(url,{method:'GET',headers:{'Authorization':'Bearer '+key,'Accept':'application/json'}});
   const data=await res.json();
-  const isGemini=(mode==='v1beta'||mode==='v1');
+  if(requestSessionId!==activeSessionId||cacheKey!==modelListCacheKey($('apiMode').value)||modelListUrl()!==url||key!==$('apiKey').value.trim())return false;
+  const isGemini=providerId()==='momo'&&(mode==='v1beta'||mode==='v1');
   const models=isGemini?(Array.isArray(data.models)?data.models:[]):(Array.isArray(data.data)?data.data:(Array.isArray(data.models)?data.models:(Array.isArray(data)?data:[])));
   const ids=models.map(m=>typeof m==='string'?m:(isGemini?(m?.name||m?.id):(m?.id||m?.name))).filter(id=>typeof id==='string'&&id.trim());
   const unique=[...new Set(ids)];
@@ -1037,11 +1103,13 @@ async function fetchModelList({quiet=false}={}){
    return false;
   }
   const cfg=readSavedSettings();cfg.modelListsByMode=cfg.modelListsByMode||{};
-  cfg.modelListsByMode[modelListCacheKey(mode)]={url,ids:unique,fetchedAt:Date.now()};
+  for(const m of providerId()==='grsai'?Object.keys(providerModes.grsai):[mode]){
+   cfg.modelListsByMode[modelListCacheKey(m)]={url,ids:unique,fetchedAt:Date.now()};
+  }
   safeStoreSet(SAVE_KEY,JSON.stringify(cfg));
   if(activeSessionId===requestSessionId&&$('apiMode').value===mode){
    populateModelOptions(mode,unique);saveSettings();
-   status((quiet?'已自动恢复':'获取成功')+'：'+unique.length+' 个模型。当前选择：'+(selectedModel()||'请选择模型'));
+   status(state.modelIds.length?'当前模式可选 '+state.modelIds.length+' 个模型。':'列表中没有匹配的模型，可手动填写模型 ID。');
   }else if(!quiet){status('模型列表已缓存；当前会话或调用模式已变化，未覆盖当前选择。')}
   return true;
  }catch(e){
@@ -1056,19 +1124,23 @@ function activateModeModels(mode,{autoFetch=true,quiet=false}={}){
  const cfg=readSavedSettings();const cached=cfg.modelListsByMode?.[modelListCacheKey(mode)];
  if(cached&&cached.url===url&&Array.isArray(cached.ids)&&cached.ids.length){
   populateModelOptions(mode,cached.ids);
-  if(!quiet)status('已恢复 '+cached.ids.length+' 个缓存模型，无需重新获取。当前选择：'+(selectedModel()||'请选择模型'));
+  if(!quiet)status(state.modelIds.length?'已恢复当前模式的模型列表。':'没有匹配的模型，请手动填写或重新获取列表。');
   saveSettings();return;
  }
- $('modelSelect').replaceChildren(new Option('该模式没有缓存，正在准备获取模型…',''));
- const session=sessions.find(x=>x.id===activeSessionId);
- const saved=session?.config?.modelChoices?.[mode]||cfg.modelsByMode?.[mode];$('manualModel').value=saved?.manual&&saved.id?saved.id:'';
+ state.modelIds=[];
+ const choice=savedModel(mode);
+ const saved=choice?.id&&(choice.manual||idsForMode(mode,[choice.id]).length)?choice:null;
+ $('modelSelect').replaceChildren(new Option('获取列表或手动填写模型 ID',''));
+ if(saved?.id&&!saved.manual)$('modelSelect').replaceChildren(new Option(saved.id,saved.id));
+ $('manualModel').value=saved?.manual?saved.id:'';
+ refreshModeGuidance();updateChatContext();
  if(autoFetch&&$('apiKey').value.trim())fetchModelList({quiet});
  else if(!quiet)status('该模式暂时没有缓存模型。填写 API Key 后可自动获取，或点击“获取当前模式模型列表”。');
 }
 $('testBtn').onclick=async()=>{
  try{
-  const mode=$('apiMode').value, isGemini=(mode==='v1beta'||mode==='v1');
-  const url=isGemini?originBase()+'/v1beta/models':base()+'/models';
+  const mode=$('apiMode').value, isGemini=providerId()==='momo'&&(mode==='v1beta'||mode==='v1');
+  const url=modelListUrl(mode);
   status('正在测试模型列表接口：GET '+url);
   const res=await apiFetch(url,{headers:{'Authorization':'Bearer '+$('apiKey').value.trim(),'Accept':'application/json'}});
   const data=await res.json();
@@ -1078,18 +1150,6 @@ $('testBtn').onclick=async()=>{
 };
 
 function fileToDataUrl(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('读取图片失败'));reader.readAsDataURL(file)})}
-function renderPendingImages(){
- const box=$('attachPreview');box.replaceChildren();
- if(state.pendingImages.length){const label=document.createElement('div');label.className='attach-caption';label.textContent='本次修改使用的原图（'+state.pendingImages.length+'/4）';box.append(label)}
- state.pendingImages.forEach((item,index)=>{
-  const wrap=document.createElement('div');wrap.className='attach-thumb';
-  const img=document.createElement('img');img.src=item.dataUrl;img.alt=item.name;
-  const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','移除图片');
-  remove.onclick=()=>{state.pendingImages.splice(index,1);renderPendingImages()};
-  const name=document.createElement('span');name.className='attach-name';name.textContent=item.name;
-  wrap.append(img,remove,name);box.append(wrap);
- });
-}
 $('attachBtn').addEventListener('click',()=>$('imageFiles').click());
 $('imageFiles').addEventListener('change',async()=>{
  const files=Array.from($('imageFiles').files||[]);$('imageFiles').value='';
@@ -1109,7 +1169,7 @@ $('imageFiles').addEventListener('change',async()=>{
  renderPendingImages();
  if(added){
   const mode=$('apiMode').value;
-  if(mode==='images'){
+  if(mode==='images'&&providerId()==='momo'){
    $('apiMode').value='v1beta';$('apiMode').dispatchEvent(new Event('change',{bubbles:true}));
    status('已添加图片。已切换到 Gemini 模式，可输入图片修改要求。');
   }else if(mode==='chat'){
@@ -1125,7 +1185,7 @@ function formatFileSize(bytes){return bytes<1024*1024?(bytes/1024).toFixed(0)+' 
 function fileExt(name){return (name.split('.').pop()||'').toLowerCase()}
 function renderPendingImages(){
  const box=$('attachPreview');box.replaceChildren();
- if(state.pendingImages.length){const label=document.createElement('div');label.className='attach-caption';label.textContent=($('apiMode').value==='chat'?'本次识图附件（':'本次修改使用的图片（')+state.pendingImages.length+'/4）';box.append(label)}
+ if(state.pendingImages.length){const label=document.createElement('div');label.className='attach-caption';label.textContent=($('apiMode').value==='chat'||isGeminiChat()?'本次识图附件（':'本次修改使用的图片（')+state.pendingImages.length+'/4）';box.append(label)}
  state.pendingImages.forEach((item,index)=>{
   const wrap=document.createElement('div');wrap.className='attach-thumb';
   const img=document.createElement('img');img.src=item.dataUrl;img.alt=item.name;
@@ -1174,7 +1234,12 @@ $('documentFiles').addEventListener('change',async()=>{
  }
  renderPendingImages();
  if(added){
-  if(!['v1beta','v1'].includes($('apiMode').value)){
+  if(providerId()==='grsai'){
+   if($('apiMode').value==='chat'&&state.pendingFiles.some(f=>f.kind==='pdf')){
+    $('apiMode').value='v1beta';$('apiMode').dispatchEvent(new Event('change',{bubbles:true}));
+    status('已切换至 Grsai Gemini 原生，请确认模型后发送 PDF。');
+   }else status('文件已添加，请确认当前对话模型后发送。');
+  }else if(!['v1beta','v1'].includes($('apiMode').value)){
    $('apiMode').value='v1beta';$('apiMode').dispatchEvent(new Event('change',{bubbles:true}));
   }else status('已添加文件。输入问题后发送，AI 会读取文件内容。');
  }
@@ -1215,11 +1280,20 @@ function addImageResult(src, label='生成的图片'){
  const editBtn=document.createElement('button');editBtn.type='button';editBtn.className='secondary';editBtn.textContent='继续修改';
  editBtn.style.cssText='padding:8px 11px;white-space:nowrap';
  editBtn.addEventListener('click',()=>{
+  if(requestInProgress)return;
+  if(providerId()==='grsai'&&/^https:\/\//i.test(src)){
+   if($('apiMode').value!=='images'){
+    $('apiMode').value='images';$('apiMode').dispatchEvent(new Event('change'));
+   }
+   state.pendingImages=[{name:'上一张生成图片',dataUrl:src,remote:true,size:0}];
+   renderPendingImages();$('prompt').focus();status('已使用上一张图片链接，请输入修改要求。若链接过期，请重新上传。');return;
+  }
   const match=src.match(/^data:([^;,]+);base64,(.+)$/);
   if(!match){status('这张图片暂时不能直接继续编辑，请先保存后重新上传。');return}
   state.pendingImages=[{name:'上一张生成图片',mimeType:match[1],dataUrl:src,base64:match[2],size:Math.floor(match[2].length*0.75)}];
   renderPendingImages();
-  if(!['v1beta','v1'].includes($('apiMode').value)){$('apiMode').value='v1beta';$('apiMode').dispatchEvent(new Event('change',{bubbles:true}))}
+  const editMode=providerId()==='grsai'?'images':$('apiMode').value==='v1'?'v1':'v1beta';
+  if($('apiMode').value!==editMode){$('apiMode').value=editMode;$('apiMode').dispatchEvent(new Event('change'))}
   $('prompt').focus();status('已把上一张结果设为原图，请输入下一步修改要求。');
  });
  actions.append(caption,btn,editBtn);box.append(img,actions);$('messages').append(box);
@@ -1254,8 +1328,8 @@ async function responseErrorText(res){
  let raw='';try{raw=await res.text()}catch(e){}
  try{const data=JSON.parse(raw);return data?.error?.message||data?.message||raw.slice(0,500)||res.statusText}catch(e){return raw.slice(0,500)||res.statusText}
 }
-async function sendGeminiFileChat(prompt,model,files,tracker,answerEl){
- const parts=[{text:prompt}];
+async function sendGeminiChat(prompt,model,files,tracker,answerEl,images,historyText){
+ const parts=[{text:prompt},...images.map(img=>({inlineData:{mimeType:img.mimeType,data:img.base64}}))];
  files.forEach(file=>{
   if(file.kind==='pdf')parts.push({inlineData:{mimeType:'application/pdf',data:file.base64}});
   else parts.push({text:'\n\n【附件文件：'+file.name+'】\n'+file.text+'\n【文件结束】'});
@@ -1263,34 +1337,48 @@ async function sendGeminiFileChat(prompt,model,files,tracker,answerEl){
  const contents=state.messages.map(item=>({role:item.role==='assistant'?'model':'user',parts:[{text:item.content}]}));
  contents.push({role:'user',parts});
  const url=geminiEndpoint(model).replace(':generateContent',':streamGenerateContent')+'?alt=sse';
- updateProgress(tracker,'正在发送 '+files.length+' 个文件，等待模型开始回复…');
- status('正在分析附件并调用 Gemini：'+model);
- const res=await fetch(url,{method:'POST',headers:headers(),body:JSON.stringify({contents})});
+ const payload={contents};
+ const system=$('systemPrompt').value.trim();
+ if(system)payload.systemInstruction={parts:[{text:system}]};
+ const generationConfig={};
+ const temp=Number($('temperature').value),limit=Number($('maxTokens').value);
+ if($('temperature').value&&temp>=0&&temp<=2)generationConfig.temperature=temp;
+ if(Number.isInteger(limit)&&limit>0)generationConfig.maxOutputTokens=limit;
+ payload.generationConfig=generationConfig;
+ updateProgress(tracker,'已提交提问，正在等待 Gemini 回复…');
+ const res=await fetch(url,{method:'POST',headers:{...headers(),Accept:'text/event-stream'},body:JSON.stringify(payload)});
  if(!res.ok)throw new Error('HTTP '+res.status+'：'+await responseErrorText(res));
  if(!res.body)throw new Error('浏览器未提供流式响应读取能力。');
- const reader=res.body.getReader(),decoder=new TextDecoder();
  let buffer='',answer='',finished=false;
- while(!finished){
-  const {value,done}=await reader.read();if(done)break;
-  buffer+=decoder.decode(value,{stream:true}).replace(/\r\n/g,'\n');
-  let cut;
-  while((cut=buffer.indexOf('\n\n'))!==-1){
-   const event=buffer.slice(0,cut);buffer=buffer.slice(cut+2);
-   for(const line of event.split('\n')){
+ function receive(chunk){
+  if(chunk.error)throw new Error(chunk.error.message||JSON.stringify(chunk.error));
+  const delta=(chunk.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+  if(!delta)return;
+  answer+=delta;answerEl.textContent=answer;
+  updateProgress(tracker,'AI 正在回复，已接收 '+answer.length.toLocaleString()+' 个字符…');
+  window.chatReading?.follow(answerEl);
+ }
+ if((res.headers.get('content-type')||'').includes('application/json')){
+  const data=await res.json();
+  (Array.isArray(data)?data:[data]).forEach(receive);
+ }else{
+  const reader=res.body.getReader(),decoder=new TextDecoder();
+  while(!finished){
+   const {value,done}=await reader.read();
+   buffer+=decoder.decode(value,{stream:!done});
+   const lines=buffer.split('\n');buffer=done?'':lines.pop();
+   for(const line of lines){
     if(!line.startsWith('data:'))continue;
     const raw=line.slice(5).trim();if(!raw)continue;
     if(raw==='[DONE]'){finished=true;break}
-    let chunk;try{chunk=JSON.parse(raw)}catch(e){continue}
-    if(chunk.error)throw new Error(chunk.error.message||JSON.stringify(chunk.error));
-    const delta=(chunk?.candidates||[]).flatMap(c=>c?.content?.parts||[]).map(p=>p?.text||'').join('');
-    if(delta){answer+=delta;answerEl.textContent=answer;updateProgress(tracker,'AI 正在回复，已接收 '+answer.length.toLocaleString()+' 个字符…');status('AI 正在回复：已接收 '+answer.length.toLocaleString()+' 个字符');window.chatReading?.follow(answerEl)}
+    receive(JSON.parse(raw));
    }
-   if(finished)break;
+   if(done)break;
   }
  }
  if(!answer)throw new Error('模型已结束响应，但没有返回可显示的文字内容。');
  renderAssistantMarkdown(answerEl,answer);window.chatReading?.follow(answerEl.closest('.msg'));
- state.messages.push({role:'user',content:prompt+'（附件：'+files.map(f=>f.name).join('、')+'）'},{role:'assistant',content:answer});
+ state.messages.push({role:'user',content:historyText},{role:'assistant',content:answer});
  saveHistory();return answer;
 }
 function errorText(data, fallback='接口返回错误'){
@@ -1334,6 +1422,8 @@ function renderKeyUsage(data,currency){
 }
 async function queryKeyUsage(){
  const button=$('queryKeyUsageBtn'),key=$('apiKey').value.trim();
+ const provider=providerId(),address=$('baseUrl').value;
+ const stale=()=>providerId()!==provider||key!==$('apiKey').value.trim()||address!==$('baseUrl').value;
  if(!key){$('keyUsageResult').textContent='请先填写 API Key。';status('请先填写 API Key，再查询 Key 用量。');return}
  button.disabled=true;button.textContent='查询中…';$('keyUsageResult').textContent='正在查询当前 Key 的额度…';
  try{
@@ -1363,7 +1453,8 @@ async function queryKeyUsage(){
    if(!Number.isFinite(credits)||credits<0){
     throw new Error(payload?.msg||payload?.message||'Grsai 返回成功，但没有识别到 data.credits 积分字段。');
    }
-   renderGrsaiCredits(credits,payload.data);
+   if(stale())return;
+  renderGrsaiCredits(credits,payload.data);
    status('Grsai 积分查询成功：'+credits.toLocaleString('zh-CN')+' Credits');
    return;
   }
@@ -1386,9 +1477,11 @@ async function queryKeyUsage(){
    const statusRes=await fetch(root+'/api/status',{method:'GET',headers:{'Accept':'application/json'},cache:'no-store'});
    if(statusRes.ok)statusBody=await statusRes.json();
   }catch(e){console.warn('无法读取额度展示设置，将显示原始额度点数。',e)}
+  if(stale())return;
   window.lastKeyUsageData=usageBody.data;renderKeyUsage(usageBody.data,statusBody?.data||{});
   status('Key 用量查询成功：'+(usageBody.data.name||'当前 Key'));
  }catch(err){
+  if(stale())return;
   const box=$('keyUsageResult');box.replaceChildren();
   const error=document.createElement('div');error.className='key-usage-error';error.textContent=explainApiError(err.message);
   box.append(error);status('Key 用量查询失败：'+err.message);
@@ -1416,22 +1509,20 @@ $('queryKeyUsageBtn').addEventListener('click',queryKeyUsage);
 loadQuotaManualConfig();
 $('keyTotalRmbInput').addEventListener('change',()=>{saveQuotaManualConfig();if(window.lastKeyUsageData)renderKeyUsage(window.lastKeyUsageData,{});});
 
-async function generateGrsaiImage(prompt,model,tracker){
- const baseUrl=cleanBase().replace(/\\/+$,'');
+async function generateGrsaiImage(prompt,model,tracker,images){
+ const baseUrl=grsaiOrigin(),auth=headers();
  const endpoint=baseUrl+'/v1/api/generate';
- const lower=model.toLowerCase();
- const isNano=lower.includes('nano-banana')||lower.includes('nanobanana');
- const isGptImage=lower.includes('gpt-image')||lower.includes('gpt_image');
- if(!isNano&&!isGptImage)throw new Error('当前 Grsai 图片生成仅开放 Nano Banana 与 GPT Image 系列。请切换到对应模型，或暂时使用 Momo 的 Gemini 图片模式。');
+ const isNano=/nano[-_]?banana/i.test(model);
  const ratio=$('aspectRatio').value||'1:1';
- const payload={model,prompt,images:[],replyType:'async'};
+ const payload={model,prompt,images:images.map(img=>img.dataUrl),replyType:'async'};
  if(isNano){payload.aspectRatio=ratio;payload.imageSize=$('imageSize').value||'1K'}
  else{payload.aspectRatio='1024x1024';payload.quality='auto'}
  updateProgress(tracker,'正在提交 Grsai 图片生成任务…');
  status('正在调用 Grsai 图片接口：'+endpoint);
- const res=await apiFetch(endpoint,{method:'POST',headers:{...headers(),'Accept':'application/json'},body:JSON.stringify(payload)});
+ const res=await apiFetch(endpoint,{method:'POST',headers:auth,body:JSON.stringify(payload)});
  const data=await res.json();
  if(data?.error)throw new Error(data.error.message||JSON.stringify(data.error));
+ if(['failed','violation'].includes(data.status))throw new Error(data.message||data.status);
  if(data.status==='succeeded'){
   const urls=Array.isArray(data.results)?data.results.map(x=>x?.url).filter(Boolean):[];
   urls.forEach((url,index)=>addImageResult(url,'生成图片 '+(index+1)));
@@ -1443,7 +1534,7 @@ async function generateGrsaiImage(prompt,model,tracker){
  updateProgress(tracker,'任务已提交，正在等待图片生成…任务 ID：'+taskId);
  for(let attempt=1;attempt<=120;attempt++){
   await new Promise(resolve=>setTimeout(resolve,attempt===1?1800:4000));
-  const result=await apiFetch(baseUrl+'/v1/api/result?id='+encodeURIComponent(taskId),{method:'GET',headers:{'Authorization':'Bearer '+$('apiKey').value.trim(),'Accept':'application/json'}});
+  const result=await apiFetch(baseUrl+'/v1/api/result?id='+encodeURIComponent(taskId),{method:'GET',headers:{'Authorization':auth.Authorization,'Accept':'application/json'}});
   const state=await result.json();
   if(state?.error)throw new Error(state.error.message||JSON.stringify(state.error));
   if(state.status==='succeeded'){
@@ -1454,16 +1545,14 @@ async function generateGrsaiImage(prompt,model,tracker){
    return urls.length;
   }
   if(state.status==='failed'||state.status==='violation')throw new Error((state.status==='violation'?'图片未通过安全审核：':'图片生成失败：')+(state.error||state.message||state.status));
-  updateProgress(tracker,'图片生成中…第 '+attempt+'/120 次状态查询，任务状态：'+(state.status||'running'));
+  updateProgress(tracker,'图片生成中…'+(Number.isFinite(state.progress)?state.progress+'%':'已查询 '+attempt+' 次'));
  }
  throw new Error('图片任务等待超时。任务 ID：'+taskId+'。可在 Grsai 服务端确认任务状态。');
 }
 async function generateImage(prompt, model, referenceImages=[], files=[], tracker=null){
  const mode=$('apiMode').value;
  if(providerId()==='grsai'&&mode==='images'){
-  if(referenceImages.length)throw new Error('Grsai 图生图暂未在本阶段开放：官方文档尚未明确本地上传图片的编码格式。本阶段先迁移文生图，图生图接口确认后再接入。');
-  if(files.length)throw new Error('Grsai 图片生成暂不支持附带 PDF/文本文件，请先移除附件。');
-  const count=await generateGrsaiImage(prompt,model,tracker);
+  const count=await generateGrsaiImage(prompt,model.replace(/^models\//,''),tracker,referenceImages);
   status('Grsai 图片生成成功：'+model+'，收到 '+count+' 张图片。');
   return;
  }
@@ -1532,38 +1621,41 @@ async function generateImage(prompt, model, referenceImages=[], files=[], tracke
  status('图片生成成功：'+model+'，收到 '+count+' 张图片。');
 }
 $('chatForm').addEventListener('submit',async e=>{
- e.preventDefault();if(requestInProgress){status('上一条请求仍在进行，请等待完成。');return}const text=$('prompt').value.trim(),model=selectedModel();if(!text)return;
- if(!model){status('请先获取模型列表并选择模型，或手动填写模型 ID。');return}
- let h,endpoint;try{h=headers()}catch(err){status(err.message);return}
+ e.preventDefault();$('sendWarning').hidden=true;if(requestInProgress){sendWarning('上一条请求仍在进行，请等待完成。');return}const text=$('prompt').value.trim(),model=selectedModel();if(!text)return;
+ if(!model){sendWarning('请先获取模型列表并选择模型，或手动填写模型 ID。');return}
+ let h,endpoint;try{h=headers()}catch(err){sendWarning(err.message);return}
  let mode=$('apiMode').value;
- const lowerModel=model.toLowerCase();
- const grsaiImageModel=providerId()==='grsai'&&(lowerModel.includes('nano-banana')||lowerModel.includes('nanobanana')||lowerModel.includes('gpt-image')||lowerModel.includes('gpt_image'));
- if(grsaiImageModel&&mode==='chat'){
-  mode='images';$('apiMode').value='images';saveSettings();refreshModeGuidance();updateChatContext();
-  status('已识别图片生成模型 '+model+'，自动切换到 Grsai 图片生成模式。');
+ const grsai=providerId()==='grsai';
+ const referenceImages=state.pendingImages.slice(),pendingFiles=state.pendingFiles.slice();
+ if(grsai&&mode==='chat'&&isGrsaiImage(model)){
+  mode='images';$('apiMode').value=mode;rememberModelForMode(mode);saveSettings();refreshModeGuidance();updateChatContext();
  }
- const referenceImages=state.pendingImages.slice();
- const pendingFiles=state.pendingFiles.slice();
- if(pendingFiles.length&&!['v1beta','v1'].includes(mode)){
-  status(providerId()==='grsai'?'Grsai v18.1 暂支持文字聊天与图片识别；PDF 和文本附件暂未迁移，请先移除附件。':'PDF 和文本文件目前请切换到 Gemini 原生模式处理；图片则可以在支持视觉输入的文字模型中直接识别。');
-  return;
+ if(grsai&&mode==='images'&&!isGrsaiImage(model)){sendWarning('请选择 Nano Banana 或 GPT Image 模型。');return}
+ if(grsai&&mode==='v1beta'&&(!/gemini/i.test(model)||/image|banana/i.test(model))){sendWarning('Gemini 原生对话请选择 Gemini 文字或视觉模型，生图请切换至图片生成 / 修改。');return}
+ if(referenceImages.some(img=>img.remote)&&!(grsai&&mode==='images')){sendWarning('上一张结果链接仅用于 Grsai 图片修改。请移除后重新上传原图。');return}
+ if(referenceImages.length&&mode==='images'&&!grsai){sendWarning('请切换到 Momo Gemini 原生模式修改图片。');return}
+ const textFiles=grsai&&mode==='chat'&&pendingFiles.every(f=>f.kind==='text');
+ if(pendingFiles.length&&!textFiles&&!['v1beta','v1'].includes(mode)){
+  sendWarning('请切换到 Gemini 原生模式分析附件，或先移除文件。');return;
  }
- if(pendingFiles.length&&!referenceImages.length){
+ const fileNote=pendingFiles.length?'（附件：'+pendingFiles.map(f=>f.name).join('、')+'）':'';
+ if(grsai&&mode==='images'&&referenceImages.some(x=>!x.remote&&!/^image\/(png|jpe?g|webp)$/i.test(x.mimeType))){
+  sendWarning('图片修改请使用 JPG、PNG 或 WebP 文件。');return;
+ }
+ if(isGeminiChat()||(!grsai&&pendingFiles.length&&!referenceImages.length)){
+  const historyText=text+fileNote+(referenceImages.length?'（附图 '+referenceImages.length+' 张）':'');
   setRequestBusy(true);
-  addMessage('user','[文件提问] '+text+'（附件：'+pendingFiles.map(file=>file.name).join('、')+'）');
-  $('prompt').value='';$('sendBtn').disabled=true;
-  const tracker=beginProgress('正在分析附件');
+  addMessage('user',historyText);$('prompt').value='';$('sendBtn').disabled=true;
+  const tracker=beginProgress('正在等待 Gemini 回复');
   const answerEl=addMessage('assistant','');
   try{
-   updateProgress(tracker,'已读取文件，正在连接模型…');
-   await sendGeminiFileChat(text,model,pendingFiles,tracker,answerEl);
-   finishProgress(tracker,true,'AI 已完成文件分析并返回完整答复。');
-   clearPendingFiles();
-   status('文件分析完成：'+model);
+   await sendGeminiChat(text,model,pendingFiles,tracker,answerEl,referenceImages,historyText);
+   finishProgress(tracker,true,'Gemini 已返回完整答复。');
+   clearPendingFiles();clearPendingImages();status('回答完成：'+model);
   }catch(err){
-   answerEl.textContent='文件分析失败：'+explainApiError(err.message);
-   finishProgress(tracker,false,explainApiError(err.message));
-   status('文件分析失败：'+explainApiError(err.message));
+   const error='Gemini 请求失败：'+explainApiError(err.message);
+   renderAssistantMarkdown(answerEl,error);
+   finishProgress(tracker,false,error);status(error);
   }finally{finishChatRequest()}
   return;
  }
@@ -1584,8 +1676,9 @@ $('chatForm').addEventListener('submit',async e=>{
  endpoint=base()+'/chat/completions';
  setRequestBusy(true);
  const outgoing=[];const system=$('systemPrompt').value.trim();if(system)outgoing.push({role:'system',content:system});
- const historyUserText=referenceImages.length?text+'\n[本条消息附带 '+referenceImages.length+' 张图片；图片文件不保存到文字历史，后续追问请重新上传]':text;
- const userContent=referenceImages.length?[{type:'text',text},...referenceImages.map(img=>({type:'image_url',image_url:{url:img.dataUrl}}))]:text;
+ const inputText=text+pendingFiles.map(f=>'\n\n【附件文件：'+f.name+'】\n'+f.text+'\n【文件结束】').join('');
+ const historyUserText=referenceImages.length?text+fileNote+'\n[本条消息附带 '+referenceImages.length+' 张图片；图片文件不保存到文字历史，后续追问请重新上传]':text+fileNote;
+ const userContent=referenceImages.length?[{type:'text',text:inputText},...referenceImages.map(img=>({type:'image_url',image_url:{url:img.dataUrl}}))]:inputText;
  outgoing.push(...state.messages,{role:'user',content:userContent});
  addMessage('user',historyUserText);$('prompt').value='';$('sendBtn').disabled=true;
  const tracker=beginProgress('正在等待 AI 回复');
@@ -1643,6 +1736,7 @@ $('chatForm').addEventListener('submit',async e=>{
   renderAssistantMarkdown(answerEl,answer);window.chatReading?.follow(answerEl.closest('.msg'));
   state.messages.push({role:'user',content:historyUserText},{role:'assistant',content:answer});saveHistory();
   if(referenceImages.length)clearPendingImages();
+  if(pendingFiles.length)clearPendingFiles();
   finishProgress(tracker,true,'已接收完整回复，共 '+answer.length.toLocaleString()+' 个字符。');status('回答完成。当前模型：'+model);
  }catch(err){answerEl.textContent='调用失败：'+explainApiError(err.message);finishProgress(tracker,false,explainApiError(err.message));status('调用失败：'+explainApiError(err.message))}
  finally{finishChatRequest()}
@@ -1685,9 +1779,11 @@ $('importSettingsFile').addEventListener('change',async()=>{
 });
 
 $('apiMode').addEventListener('change',()=>{
- const mode=$('apiMode').value;saveSettings();saveActiveSessionConfig({captureModel:false});refreshModeGuidance();updateChatContext();
+ if(!$('apiMode').value)$('apiMode').value='chat';
+ const mode=$('apiMode').value;saveSettings();saveActiveSessionConfig({captureModel:false});renderPendingImages();refreshModeGuidance();updateChatContext();
  if(mode==='chat')status((providerId()==='grsai'?'Grsai 文字 / 视觉聊天':'文字聊天')+'：POST '+base()+'/chat/completions；模型列表：GET '+base()+'/models');
- else if(mode==='images')status(providerId()==='grsai'?'Grsai 图片生成：POST '+base()+'/v1/api/generate，自动查询 /v1/api/result。':'OpenAI 图片接口：POST '+base()+'/images/generations。New API 文档参数主要对应 DALL·E / GPT Image。');
+ else if(mode==='images')status(providerId()==='grsai'?'Grsai 图片生成：POST '+base()+'/api/generate，自动查询 /v1/api/result。':'OpenAI 图片接口：POST '+base()+'/images/generations。New API 文档参数主要对应 DALL·E / GPT Image。');
+ else if(isGeminiChat())status('Grsai Gemini 原生对话，请选择 Gemini 模型。');
  else status('Gemini 图片生成：POST '+originBase()+'/'+mode+'/models/{model}:generateContent；Gemini 模型列表使用 GET '+originBase()+'/v1beta/models。');
  activateModeModels(mode,{autoFetch:true,quiet:false});
 });
@@ -1705,15 +1801,25 @@ function videoSettings(){
  const saved=(()=>{try{return JSON.parse(safeStoreGet(VIDEO_SETTINGS_KEY)||'{}')}catch(e){return {}}})();
  return saved&&typeof saved==='object'?saved:{};
 }
+function videoConnection(){
+ if($('videoSource').value==='own')return {baseUrl:$('videoBaseUrl').value,key:$('videoApiKey').value.trim()};
+ return {baseUrl:grsaiOrigin(),key:(providerConfig.profiles.grsai.apiKey||'').trim()};
+}
+function syncVideoUI(){
+ const shared=$('videoSource').value==='shared';
+ for(const id of ['videoNodeField','videoKeyField'])$(id).hidden=shared;
+ $('videoSourceHint').textContent=shared?'跟随 Grsai '+(providerConfig.profiles.grsai.node==='global'?'全球':'国内')+'节点。切换至 Momo 聊天不影响视频。':'使用独立的 Grsai 视频配置。';
+}
 function saveVideoSettings(){
  const rememberSettings=$('videoRememberSettings').checked;
  const rememberKey=$('videoRememberKey').checked;
- const data={rememberSettings,rememberKey,apiKey:rememberKey?$('videoApiKey').value:''};
+ const data={source:$('videoSource').value,rememberSettings,rememberKey,apiKey:rememberKey?$('videoApiKey').value:''};
  if(rememberSettings)Object.assign(data,{baseUrl:$('videoBaseUrl').value,aspectRatio:$('videoAspect').value,resolution:$('videoResolution').value,duration:$('videoDuration').value});
  safeStoreSet(VIDEO_SETTINGS_KEY,JSON.stringify(data));
 }
 function restoreVideoSettings(){
  const cfg=videoSettings();
+ $('videoSource').value=cfg.source==='own'||(!cfg.source&&(cfg.apiKey||cfg.baseUrl))?'own':'shared';syncVideoUI();
  $('videoRememberSettings').checked=cfg.rememberSettings!==false;
  if(cfg.rememberSettings!==false){
   if(cfg.baseUrl)$('videoBaseUrl').value=cfg.baseUrl;
@@ -1758,21 +1864,19 @@ function renderVideoProgress(progress,message){
  const detail=document.createElement('div');detail.className='video-muted';detail.textContent=message;
  task.append(head,rail,detail);root.append(task);
 }
-async function videoFetch(url,options={}){
- const key=$('videoApiKey').value.trim();if(!key)throw new Error('请先填写独立的视频 API Key。');
+async function videoFetch(url,options,key){
  const response=await fetch(url,{...options,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json',Accept:'application/json',...(options.headers||{})}});
  let data={};const raw=await response.text();try{data=raw?JSON.parse(raw):{}}catch(e){throw new Error('服务端返回的不是有效 JSON：'+raw.slice(0,300))}
  if(!response.ok)throw new Error(data.error||data.message||('HTTP '+response.status));
  return data;
 }
 const videoSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function pollVideoTask(id,task){
+async function pollVideoTask(id,task,baseUrl,key){
  videoPollStop=false;let attempts=0;
  while(!videoPollStop&&attempts<450){
   attempts++;await videoSleep(attempts===1?1800:4000);if(videoPollStop)return;
   try{
-   const baseUrl=$('videoBaseUrl').value.replace(/\/$/,'');
-   const data=await videoFetch(baseUrl+'/v1/api/result?id='+encodeURIComponent(id),{method:'GET'});
+   const data=await videoFetch(baseUrl+'/v1/api/result?id='+encodeURIComponent(id),{method:'GET'},key);
    const progress=data.progress!==undefined&&data.progress!==null&&Number.isFinite(Number(data.progress))?Number(data.progress):null;
    renderVideoProgress(progress,data.status==='running'?'任务生成中，正在等待服务端结果…':'正在获取任务状态…');
    task.status=data.status||'running';task.progress=progress;task.updatedAt=Date.now();saveVideoTask(task);
@@ -1897,7 +2001,7 @@ $('screenOpenChatBtn').addEventListener('click',()=>setWorkspace('chat'));
 $('screenAskBtn').addEventListener('click',()=>{
  if(!screenLatestImage){screenStatus('请先从相册选择一张手机截图。');return}
  if(requestInProgress){screenStatus('当前 AI 请求仍在进行，请等待完成。');return}
- if($('apiMode').value!=='chat'){screenStatus('请先在连接与模型设置中选择「文字聊天（OpenAI 兼容）」模式。');return}
+ if(($('apiMode').value!=='chat'&&!isGeminiChat())||isGrsaiImage(selectedModel())){screenStatus('请先选择文字聊天或 Grsai Gemini 原生对话，并使用视觉模型。');return}
  const model=selectedModel();if(!model){screenStatus('请先获取并选择支持视觉输入的聊天模型。');return}
  if(state.pendingImages.length||state.pendingFiles.length){screenStatus('文字 / 图片对话区已有待发送附件，请先发送或移除，避免混淆。');return}
  const dataUrl=screenLatestImage;
@@ -1911,20 +2015,20 @@ $('screenAskBtn').addEventListener('click',()=>{
 async function startVideoGeneration(){
  if(videoBusy)return;
  const prompt=$('videoPrompt').value.trim();if(!prompt){videoStatus('请先填写视频提示词。');return}
- if(!$('videoApiKey').value.trim()){videoStatus('请先填写独立的视频 API Key。');return}
+ const {baseUrl,key}=videoConnection();
+ if(!key){videoStatus('请先填写 Grsai 主设置的 Key，或使用独立视频配置。');return}
  videoBusy=true;$('videoGenerateBtn').disabled=true;videoStatus('正在提交 WAN 3.0 生成任务…');saveVideoSettings();
- const baseUrl=$('videoBaseUrl').value.replace(/\/$/,'');
  const payload={model:'wan-3.0',prompt,aspectRatio:$('videoAspect').value,resolution:$('videoResolution').value,duration:Number($('videoDuration').value),replyType:'async'};
  if(videoReferenceImages.length)payload.images=videoReferenceImages.map(item=>item.dataUrl);
  const seed=$('videoSeed').value.trim();if(seed){const n=Number(seed);if(Number.isInteger(n))payload.seed=n}
  const task={id:'pending-'+Date.now(),prompt,createdAt:Date.now(),duration:payload.duration,resolution:payload.resolution,status:'submitting',inputImageCount:videoReferenceImages.length};
  try{
-  const data=await videoFetch(baseUrl+'/v1/api/generate',{method:'POST',body:JSON.stringify(payload)});
+  const data=await videoFetch(baseUrl+'/v1/api/generate',{method:'POST',body:JSON.stringify(payload)},key);
   if(!data.id)throw new Error('接口未返回任务 ID：'+JSON.stringify(data).slice(0,500));
   task.id=data.id;task.status=data.status||'running';saveVideoTask(task);
   videoStatus('任务已提交（'+(videoReferenceImages.length?'图生视频':'文生视频')+'），任务 ID：'+data.id);
   renderVideoProgress(null,'已提交任务，正在查询生成进度…');
-  await pollVideoTask(data.id,task);
+  await pollVideoTask(data.id,task,baseUrl,key);
  }catch(err){task.status='failed';task.error=err.message;saveVideoTask(task);videoStatus('视频生成请求失败：'+err.message)}
  finally{videoBusy=false;$('videoGenerateBtn').disabled=false}
 }
@@ -1942,6 +2046,7 @@ $('screenViewBtn').addEventListener('click',()=>setWorkspace('screen'));
 $('videoGenerateBtn').addEventListener('click',startVideoGeneration);
 ['videoBaseUrl','videoAspect','videoResolution','videoDuration','videoRememberKey'].forEach(id=>$(id).addEventListener('change',saveVideoSettings));
 $('videoApiKey').addEventListener('change',saveVideoSettings);
+$('videoSource').addEventListener('change',()=>{syncVideoUI();saveVideoSettings()});
 restoreVideoSettings();renderVideoHistory();
 loadSharedScreenImage();
 

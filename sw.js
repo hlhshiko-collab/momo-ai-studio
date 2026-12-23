@@ -1,4 +1,4 @@
-const CACHE='momo-ai-studio-v18.5.0-reading';
+const CACHE='momo-ai-studio-v18.6.0-providers';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./chat-render.js','./chat-render.css?v=18.5.0','./lightbox-zoom.js','./chat-navigation.js?v=18.5.0','./chat-navigation.css?v=18.5.0'];
 const INDEX_CACHE_KEY=new URL('./index.html',self.registration.scope).toString();
 

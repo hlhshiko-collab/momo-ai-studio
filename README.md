@@ -6,10 +6,16 @@
 - Grsai 国内直连节点：`https://grsai.dakka.com.cn`；全球节点：`https://grsaiapi.com`。
 - 两家服务商的 API Key 独立保存在当前设备 localStorage，不写入 GitHub、设置导出或资料备份。
 - 切换服务商会切换对应 API 地址与 Key；模型缓存按服务商和调用模式隔离。Grsai 模型列表会尝试 OpenAI 兼容 `GET /v1/models`，若当前账号或节点未开放该路由，可手动填写模型 ID。
-- v18.0 是多服务商基础层。视频工作区目前仍保留既有独立 Grsai 配置；图片生成与视频统一路由将在后续阶段迁移，不应将本阶段视为全部功能迁移完成。
-
-
 这是一个个人使用的静态 PWA，支持 Grsai 与 Momo API 双服务商配置，浏览器直接请求所选服务商，适合部署到 GitHub Pages 后安装到 Android Chrome 主屏幕。
+
+## v18.6.0 Grsai 调用模式与服务商切换
+
+- 「文字聊天 / 识图」使用 `/v1/chat/completions`。文本附件随当次提问发送，图片需要视觉模型。
+- 「Gemini 原生 · 对话 / 文件」使用 [Grsai 的 v1beta 流式接口](https://qmy27nhsd9.apifox.cn/511506414e0)。对话、截图、图片、文本可组合提问。PDF 按 Gemini inlineData 提交，需渠道支持。上传 PDF 时会从 Grsai 文字聊天切换到此模式，发送前请确认模型。
+- 「图片生成 / 修改」使用 [Nano Banana](https://qmy27nhsd9.apifox.cn/452392911e0) 或 [GPT Image](https://qmy27nhsd9.apifox.cn/452409160e0)。生成和修改均走统一异步接口。最多选择 4 张原图，本地图片作为 data URL 放在 images 数组中，继续修改使用结果链接。渠道对图片格式的支持需实测。生成图片请及时下载。
+- 服务商按本机选择，模式与模型按当前会话和服务商记忆。原有 v1 兼容入口仅在 Momo 下显示。Grsai 的模型列表按模式筛选，也可手动输入模型 ID。切换服务商后继续原对话会向所选服务商发送对话上下文。
+- WAN 视频只调用 Grsai。可跟随 Grsai 主设置或单独配置，升级时保留原有独立视频配置。查询进行中的任务沿用提交时的节点和 Key。
+- 如渠道不支持某项请求，页面显示错误，不会自动改用另一家 Key 重新提交。
 
 ## v18.5.0 长对话阅读与手机输入
 
