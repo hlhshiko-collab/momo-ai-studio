@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light"><meta name="theme-color" content="#f5f7fb"><meta name="description" content="个人使用的 Grsai 与 Momo 双服务商 AI Studio（v18.6.1 图片上传与分段复制）"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>AI Studio · 多服务商 · v18.6.1</title>
+<meta name="color-scheme" content="light"><meta name="theme-color" content="#f5f7fb"><meta name="description" content="个人使用的 Grsai 与 Momo 双服务商 AI Studio（v18.6.2 视频参考图）"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg" type="image/svg+xml"><title>AI Studio · 多服务商 · v18.6.2</title>
 <style>
 :root{color-scheme:light;--bg:#f5f7fb;--panel:#fff;--panel2:#f1f4fa;--text:#202638;--muted:#687386;--accent:#5b75d6;--accent2:#7893e8;--border:#e1e6ef;--good:#21865f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
@@ -234,7 +234,17 @@ body.video-view #clearBtn{display:none}
 .video-warning{padding:9px 10px;border-radius:10px;background:#fff8e9;color:#87601d;font-size:11px;line-height:1.5}
 @media(max-width:720px){.video-layout{grid-template-columns:1fr}.video-form{grid-template-columns:1fr 1fr}.video-form .wide{grid-column:1/-1}.video-card{padding:12px}}
 
-/* v17.0 屏幕助手参考图 */
+/* WAN reference photos */
+.video-form,.video-layout,.video-workspace{min-width:0}
+.video-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.video-image-preview:empty{display:none}
+.video-image-tools button{min-height:44px;padding:8px 12px;font-size:14px}
+#videoImagePickBtn{background:#eef3ff;color:#3e58af;border-color:#dbe4ff}
+#videoImageCount{font-weight:650;color:#465b82}
+#videoImageFeedback{font-size:13px;color:#415c97;overflow-wrap:anywhere}
+#videoImageFeedback.error{padding:9px 10px;background:#fff1ec;color:#963e29;border-radius:9px}
+#videoImagePreview .video-image-thumb button{width:30px;height:30px;font-size:18px;line-height:1}
+
 .video-image-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .video-image-preview{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:9px}
 .video-image-thumb{position:relative;min-width:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#f7f8fb}
@@ -284,7 +294,7 @@ body.screen-view #clearBtn{display:none}
 <link rel="stylesheet" href="./chat-navigation.css?v=18.5.0">
 </head>
 <body><main class="app">
-<header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub"><span class="brand-description">文字对话 · 图片生成 · WAN 3.0 视频创作 · 手机截图助手</span> <span class="build-version">v18.6.1</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
+<header><div class="brandline"><button class="secondary session-open-btn" id="sessionOpenBtn" type="button">☰ 会话</button><div class="brandicon">✦</div><div><h1>AI Chat</h1><div class="sub"><span class="brand-description">文字对话 · 图片生成 · WAN 3.0 视频创作 · 手机截图助手</span> <span class="build-version">v18.6.2</span></div></div></div><button class="secondary" id="clearBtn">清空对话</button></header>
 <nav class="workspace-nav" aria-label="创作工作区"><button class="secondary" id="chatViewBtn" type="button" aria-current="page">文字 / 图片</button><button class="secondary" id="videoViewBtn" type="button">视频创作</button><button class="secondary" id="screenViewBtn" type="button">屏幕助手</button></nav>
 <div class="session-backdrop" id="sessionBackdrop"></div><aside class="session-drawer" id="sessionDrawer" aria-label="会话与资料管理"><div class="session-drawer-head"><strong>会话与资料管理</strong><button class="secondary" id="sessionCloseBtn" type="button">关闭</button></div><button id="newSessionBtn" type="button" class="session-new-btn">＋ 新建会话</button><input id="sessionSearch" class="session-search" type="search" placeholder="搜索所有会话和消息…" autocomplete="off"><div class="session-tools"><button class="secondary" id="archivedViewBtn" type="button">查看归档</button><button class="secondary" id="favoritesViewBtn" type="button">收藏夹</button></div><div id="sessionList" class="session-list"></div><div id="favoriteList" class="favorite-list" hidden></div><div class="session-data-tools"><div class="export-controls"><select id="sessionExportFormat" aria-label="导出格式"><option value="md">Markdown</option><option value="txt">TXT 文本</option></select><button class="secondary" id="exportCurrentBtn" type="button">导出当前</button><button class="secondary" id="exportAllBtn" type="button">导出全部</button></div><div class="backup-controls"><button class="secondary" id="backupDataBtn" type="button">备份所有资料</button><button class="secondary" id="restoreDataBtn" type="button">恢复资料备份</button><input id="restoreDataFile" type="file" accept=".json,application/json" hidden></div></div><div class="session-drawer-foot">记录保存在当前浏览器。资料备份不包含 API Key；图片文件与生成图片不会写入备份，请单独下载保存。</div></aside><section class="panel settings-panel">
 <details class="settings-details" id="settingsDetails" open>
@@ -348,13 +358,24 @@ body.screen-view #clearBtn{display:none}
  <div class="video-layout">
   <div class="video-card">
    <h2>WAN 3.0 视频生成</h2>
-   <div class="video-warning">支持文生视频与图生视频。参考图片最多 10 张，支持 JPG、PNG、WebP；图片只在本次生成请求中使用，不会写入聊天记录或长期保存。首尾帧、音频和参考视频将在后续阶段加入。</div>
+   <div class="video-warning">选择参考图即可生成视频。图片只在当前页面暂存，不写入历史记录。</div>
    <div class="video-form" style="margin-top:12px">
     <div class="field wide"><label for="videoSource">视频服务商 · Grsai</label><select id="videoSource"><option value="shared">使用 Grsai 主设置的节点和 Key</option><option value="own">单独设置视频节点和 Key</option></select><span class="video-muted" id="videoSourceHint"></span></div>
     <div class="field wide" id="videoNodeField"><label for="videoBaseUrl">Grsai API 节点</label><select id="videoBaseUrl"><option value="https://grsaiapi.com">全球节点 · grsaiapi.com</option><option value="https://grsai.dakka.com.cn">国内直连 · grsai.dakka.com.cn</option></select></div>
     <div class="field wide" id="videoKeyField"><label for="videoApiKey">视频 API Key</label><input id="videoApiKey" type="password" placeholder="填写 Grsai API Key" autocomplete="off"><label class="video-inline"><input id="videoRememberKey" type="checkbox">仅在此设备记住视频 API Key</label></div>
+    <div class="field wide">
+     <label for="videoImageFiles">参考图片（可选）</label>
+     <div class="video-image-tools">
+      <button class="secondary" id="videoImagePickBtn" type="button">＋ 添加参考图片</button>
+      <button class="secondary" id="videoImageClearBtn" type="button" hidden>清空图片</button>
+      <input id="videoImageFiles" type="file" accept="image/*" multiple hidden>
+     </div>
+     <div id="videoImageCount" class="video-muted" aria-live="polite">未选图 · 文生视频</div>
+     <div id="videoImageFeedback" role="status" hidden></div>
+     <div class="video-image-preview" id="videoImagePreview"></div>
+     <div class="video-muted">最多 10 张，处理后合计不超过 14 MB。点击生成时才会上传。</div>
+    </div>
     <div class="field wide"><label for="videoPrompt">视频提示词</label><textarea id="videoPrompt" placeholder="描述场景、主体动作、镜头运动、光线、风格和声音……" required></textarea></div>
-    <div class="field wide"><label>参考图片（可选，图生视频）</label><div class="video-image-tools"><button class="secondary" id="videoImagePickBtn" type="button">＋ 添加参考图片</button><button class="secondary" id="videoImageClearBtn" type="button">清空图片</button><input id="videoImageFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden><span class="video-muted" id="videoImageCount">尚未添加图片</span></div><div class="video-image-preview" id="videoImagePreview"></div><div class="video-muted">最多 10 张；支持 base64 传输。建议优先上传清晰主体图，图片总大小限制 14 MB。</div></div>
     <div class="field"><label for="videoAspect">画面比例</label><select id="videoAspect"><option>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option><option>3:4</option><option>21:9</option></select></div>
     <div class="field"><label for="videoResolution">分辨率</label><select id="videoResolution"><option>720p</option><option>480p</option><option>1080p</option></select></div>
     <div class="field"><label for="videoDuration">视频时长</label><select id="videoDuration"><option value="2">2 秒</option><option value="3">3 秒</option><option value="4">4 秒</option><option value="5">5 秒</option><option value="6">6 秒</option><option value="7">7 秒</option><option value="8">8 秒</option><option value="9">9 秒</option><option value="10" selected>10 秒</option><option value="11">11 秒</option><option value="12">12 秒</option><option value="13">13 秒</option><option value="14">14 秒</option><option value="15">15 秒</option><option value="16">16 秒</option><option value="17">17 秒</option><option value="18">18 秒</option><option value="19">19 秒</option><option value="20">20 秒</option><option value="21">21 秒</option><option value="22">22 秒</option><option value="23">23 秒</option><option value="24">24 秒</option><option value="25">25 秒</option><option value="26">26 秒</option><option value="27">27 秒</option><option value="28">28 秒</option><option value="29">29 秒</option><option value="30">30 秒</option></select></div>
@@ -1975,39 +1996,86 @@ async function pollVideoTask(id,task,baseUrl,key){
  }
  if(!videoPollStop)videoStatus('轮询次数已达到上限。任务 ID：'+id+'。可稍后重新查询（最终结果查询有效期为 2 小时）。');
 }
-let videoReferenceImages=[];
+const videoReferenceImages=[];
+let readingVideoPhotos=false;
+let videoSelectionFailed=false;
+function videoPhotoNotice(message,error=false){
+ const notice=$('videoImageFeedback');
+ notice.hidden=!message;
+ notice.textContent=message;
+ notice.classList.toggle('error',error);
+}
+function updateVideoPhotoControls(){
+ const count=videoReferenceImages.length;
+ const locked=readingVideoPhotos||videoBusy;
+ $('videoImagePickBtn').disabled=locked;
+ $('videoImageClearBtn').disabled=locked;
+ $('videoImageClearBtn').hidden=!count&&!videoSelectionFailed;
+ $('videoImageClearBtn').textContent=count?'清空图片':'改用文生视频';
+ $('videoImagePreview').querySelectorAll('button').forEach(btn=>btn.disabled=locked);
+ $('videoGenerateBtn').disabled=locked||videoSelectionFailed;
+ $('videoGenerateBtn').textContent=readingVideoPhotos?'正在读取参考图…':videoBusy?'正在生成视频…':
+  videoSelectionFailed?'请重新选图或改用文生视频':count?'生成视频 · 使用 '+count+' 张参考图':'生成视频 · 文生视频';
+}
 function renderVideoReferenceImages(){
  const root=$('videoImagePreview');root.replaceChildren();
- $('videoImageCount').textContent=videoReferenceImages.length?('已添加 '+videoReferenceImages.length+'/10 张参考图片'):'尚未添加图片';
+ const count=videoReferenceImages.length;
+ const converted=videoReferenceImages.some(item=>item.converted);
+ $('videoImageCount').textContent=count?'图生视频 · 已选 '+count+'/10 张'+(converted?'（含 JPEG 副本）':''):
+  videoSelectionFailed?'未成功添加参考图':'未选图 · 文生视频';
  videoReferenceImages.forEach((item,index)=>{
   const wrap=document.createElement('div');wrap.className='video-image-thumb';
   const img=document.createElement('img');img.src=item.dataUrl;img.alt=item.name;
   const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','移除 '+item.name);
-  remove.addEventListener('click',()=>{videoReferenceImages.splice(index,1);renderVideoReferenceImages()});
+  remove.addEventListener('click',()=>{
+   videoReferenceImages.splice(index,1);
+   videoPhotoNotice('');renderVideoReferenceImages();
+  });
   const name=document.createElement('span');name.textContent=item.name;
   wrap.append(img,remove,name);root.append(wrap);
  });
+ updateVideoPhotoControls();
 }
 $('videoImagePickBtn').addEventListener('click',()=>$('videoImageFiles').click());
-$('videoImageClearBtn').addEventListener('click',()=>{videoReferenceImages=[];renderVideoReferenceImages()});
-$('videoImageFiles').addEventListener('change',async()=>{
- const files=Array.from($('videoImageFiles').files||[]);$('videoImageFiles').value='';
- let added=0;
- for(const file of files){
-  if(videoReferenceImages.length>=10){videoStatus('参考图片最多支持 10 张。');break}
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type)){videoStatus('仅支持 JPG、PNG、WebP 图片：'+file.name);continue}
-  if(file.size>10*1024*1024){videoStatus('单张图片不能超过 10 MB：'+file.name);continue}
-  const total=videoReferenceImages.reduce((sum,item)=>sum+item.size,0);
-  if(total+file.size>14*1024*1024){videoStatus('参考图片总大小不能超过 14 MB，请压缩或减少图片。');break}
-  try{
-   const dataUrl=await fileToDataUrl(file);
-   videoReferenceImages.push({name:file.name,type:file.type,dataUrl,size:file.size});
-   added++;
-  }catch(err){videoStatus('读取参考图片失败：'+err.message)}
- }
- renderVideoReferenceImages();
- if(added)videoStatus('已添加 '+videoReferenceImages.length+' 张参考图片。生成时将使用图生视频模式。');
+$('videoImageClearBtn').addEventListener('click',()=>{
+ videoReferenceImages.length=0;videoSelectionFailed=false;
+ videoPhotoNotice('');renderVideoReferenceImages();
 });
+$('videoImageFiles').addEventListener('change',async event=>{
+ const input=event.currentTarget;
+ const files=Array.from(input.files||[]);
+ if(!files.length||readingVideoPhotos||videoBusy)return;
+ const warnings=[];
+ readingVideoPhotos=true;
+ updateVideoPhotoControls();
+ try{
+  for(const [index,file] of files.entries()){
+   if(videoReferenceImages.length>=10){warnings.push('最多添加 10 张，其余图片未加入。');break}
+   videoPhotoNotice('正在读取参考图 '+(index+1)+' / '+files.length+'…');
+   const used=videoReferenceImages.reduce((sum,item)=>sum+item.size,0);
+   try{
+    const {name,dataUrl,size,converted}=await preparePhoto(file,14*1024*1024-used);
+    videoReferenceImages.push({name,dataUrl,size,converted});
+    videoSelectionFailed=false;
+    renderVideoReferenceImages();
+   }catch(error){
+    warnings.push((file.name||'照片')+' · '+error.message);
+   }
+  }
+ }finally{
+  input.value='';
+  readingVideoPhotos=false;
+  // Never turn a rejected photo selection into an unintended paid text-only job.
+  videoSelectionFailed=!videoReferenceImages.length;
+  videoPhotoNotice(warnings.join(' '),warnings.length>0);
+  renderVideoReferenceImages();
+  if(document.body.classList.contains('video-view')){
+   const target=warnings.length?$('videoImageFeedback'):$('videoImagePreview').lastElementChild;
+   target?.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
+ }
+});
+renderVideoReferenceImages();
 
 /* v17.0：手机截图问答（不读取系统屏幕、不自动采集） */
 let screenLatestImage=null;
@@ -2094,11 +2162,11 @@ $('screenAskBtn').addEventListener('click',()=>{
  $('chatForm').requestSubmit();
 });
 async function startVideoGeneration(){
- if(videoBusy)return;
+ if(videoBusy||readingVideoPhotos||videoSelectionFailed)return;
  const prompt=$('videoPrompt').value.trim();if(!prompt){videoStatus('请先填写视频提示词。');return}
  const {baseUrl,key}=videoConnection();
  if(!key){videoStatus('请先填写 Grsai 主设置的 Key，或使用独立视频配置。');return}
- videoBusy=true;$('videoGenerateBtn').disabled=true;videoStatus('正在提交 WAN 3.0 生成任务…');saveVideoSettings();
+ videoBusy=true;updateVideoPhotoControls();videoStatus('正在提交 WAN 3.0 生成任务…');saveVideoSettings();
  const payload={model:'wan-3.0',prompt,aspectRatio:$('videoAspect').value,resolution:$('videoResolution').value,duration:Number($('videoDuration').value),replyType:'async'};
  if(videoReferenceImages.length)payload.images=videoReferenceImages.map(item=>item.dataUrl);
  const seed=$('videoSeed').value.trim();if(seed){const n=Number(seed);if(Number.isInteger(n))payload.seed=n}
@@ -2111,7 +2179,7 @@ async function startVideoGeneration(){
   renderVideoProgress(null,'已提交任务，正在查询生成进度…');
   await pollVideoTask(data.id,task,baseUrl,key);
  }catch(err){task.status='failed';task.error=err.message;saveVideoTask(task);videoStatus('视频生成请求失败：'+err.message)}
- finally{videoBusy=false;$('videoGenerateBtn').disabled=false}
+ finally{videoBusy=false;updateVideoPhotoControls()}
 }
 function setWorkspace(view){
  document.body.classList.toggle('video-view',view==='video');
