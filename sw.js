@@ -1,4 +1,4 @@
-const CACHE='momo-ai-studio-v18.6.0-providers';
+const CACHE='momo-ai-studio-v18.6.0-providers-r2';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./chat-render.js','./chat-render.css?v=18.5.0','./lightbox-zoom.js','./chat-navigation.js?v=18.5.0','./chat-navigation.css?v=18.5.0'];
 const INDEX_CACHE_KEY=new URL('./index.html',self.registration.scope).toString();
 
@@ -43,7 +43,7 @@ async function handleSharedScreenImage(request){
 self.addEventListener('install',event=>{
   event.waitUntil(
     caches.open(CACHE)
-      .then(cache=>cache.addAll(SHELL))
+      .then(cache=>cache.addAll(SHELL.map(path=>new Request(path,{cache:"reload"}))))
       .then(()=>self.skipWaiting())
   );
 });
@@ -80,7 +80,7 @@ self.addEventListener('fetch',event=>{
           }
           return response;
         })
-        .catch(()=>caches.match(request).then(hit=>hit||caches.match(INDEX_CACHE_KEY)))
+        .catch(()=>caches.open(CACHE).then(cache=>cache.match(INDEX_CACHE_KEY).then(hit=>hit||cache.match(request))))
     );
     return;
   }
