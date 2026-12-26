@@ -1,18 +1,18 @@
 {
   "id": "./",
-  "name": "AI Studio · 多服务商",
+  "name": "AI Studio · 创作工作台",
   "short_name": "AI Studio",
   "description": "个人使用的 AI 多服务商文字聊天、图片生成、视频创作与手机屏幕截图问答工具",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#f5f7fb",
-  "theme_color": "#f5f7fb",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "./icon.svg?v=19",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
