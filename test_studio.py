@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parent
 PHOTO = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
 FILE = {"name":"测试照片.jpg","mimeType":"application/octet-stream","buffer":PHOTO}
 IMAGE = "data:image/png;base64," + base64.b64encode(PHOTO).decode()
-MODELS = ["vision","chat-pro","gemini-flash","gemini-image","nano-banana-pro","gpt-image-1","wan-3.0"]
+VIDEO_IDS=["wan-3.0","minimax-h3","happywan","agnes-video-2.5"]
+MODELS = ["vision","chat-pro","gemini-flash","gemini-image","nano-banana-pro","gpt-image-1","gpt-6.3-astra",*VIDEO_IDS]
 ANSWER = "## 分镜建议\n\n**镜头方向**\n\n```text\n"+"雾气翻涌，镜头向前。"*10+"\n```\n\n"+"\n\n".join(f"### 场景 {i}\n\n慢慢推近，保留天空层次，主体保持清晰。" for i in range(19))
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self,*args):
@@ -47,6 +48,12 @@ def mock(route):
         route.fulfill(status=200,headers=origin,content_type="text/event-stream",body=body)
     if path.endswith('/models'):
         respond({"data":[{"id":m} for m in MODELS],"models":[{"name":"models/"+m} for m in MODELS]})
+    elif path.endswith('/responses'):
+        if payload['input'][-1]['content']=='JSON':
+            respond({'output':[{'type':'message','content':[{'type':'output_text','text':'第二次回答'}]}]})
+        else:
+            stream([{'type':'response.output_text.delta','delta':'第一次回答'},
+                    {'type':'response.completed','response':{'output_text':'第一次回答'}}])
     elif path.endswith('/chat/completions'):
         if payload['model']=='bad-model':
             respond({"error":{"message":"no route"}},403)
@@ -66,7 +73,7 @@ def mock(route):
     elif path.endswith('/api/status'):
         respond({"data":{}})
     elif path.endswith('/api/generate'):
-        job=str(len(traffic));video=payload['model']=='wan-3.0'
+        job=str(len(traffic));video=payload['model'] in VIDEO_IDS
         jobs[job]=video
         if payload["prompt"]=="立即":
             respond(result(job))
@@ -126,8 +133,9 @@ def send(p,text):
 def chat(p):
     q=p.locator
     check(p.evaluate("new Set([...document.querySelectorAll('[id]')].map(el=>el.id)).size===document.querySelectorAll('[id]').length"),'页面 ID 唯一')
+    before_example=len(traffic)
     q('[data-example=photo]').click()
-    check('镜头' in q('#prompt').input_value() and not traffic,'示例不触发请求')
+    check('镜头' in q('#prompt').input_value() and len(traffic)==before_example,'示例不触发请求')
     configure(p)
     q('#imageFiles').set_input_files(dict(name='不可读.jpg',mimeType='image/jpeg',buffer=b'invalid'))
     expect(q('#dismissFailedPhoto')).to_be_visible()
@@ -428,6 +436,216 @@ def migration(p):
             assert p.evaluate('document.documentElement.scrollWidth===innerWidth'),(width,view)
     check(True,'320 至 1440 像素多视口无整页横向溢出')
 
+def stable_stream(p,native=False):
+    q=p.locator
+    if native:
+        q('#chatContext').click()
+        q('#apiMode').select_option('v1beta')
+        q('#modelSelect').select_option('gemini-flash')
+        q('#applySettings').click()
+    # Send real SSE bytes in stages. Even a manual jump should not re-enable following.
+    p.evaluate("""native=>{
+        const old=window.fetch;
+        window.fetch=(url,init)=>{
+          if(!/chat\\/completions|:streamGenerateContent/.test(url))return old(url,init);
+          window.fetch=old;
+          return Promise.resolve(new Response(new ReadableStream({start(c){
+            window.feed=function(text){
+              const data=native?{candidates:[{content:{parts:[{text}]}}]}:{choices:[{delta:{content:text}}]};
+              c.enqueue(new TextEncoder().encode('data: '+JSON.stringify(data)+'\\n\\n'));
+            };
+            window.endStream=()=>c.close();
+          }}),{headers:{'Content-Type':'text/event-stream'}}));
+        };
+    }""",native)
+    q('#prompt').fill('长回复阅读测试')
+    q('#sendBtn').click()
+    expect(q('#sendBtn')).to_be_disabled()
+    def unchanged(part):
+        p.wait_for_timeout(130)
+        pos=p.evaluate('scrollY')
+        p.evaluate('s=>feed(s)',part)
+        p.wait_for_timeout(180)
+        assert abs(p.evaluate('scrollY')-pos)<2,(pos,p.evaluate('scrollY'))
+    unchanged('## 开场\n\n'+('从花丛缓慢推近。'*6+'\n\n')*18)
+    unchanged('~~~text\n风吹花海\n\n保持机位')
+    unchanged('不变。\n~~~\n\n## 下个镜头\n\n')
+    p.evaluate("window.scrollBy(0,460);window.readBlock=document.querySelector('.msg.assistant:last-child .md-heading')")
+    unchanged(ANSWER*3)
+    pos=p.evaluate('scrollY')
+    q('[data-jump=latest]').click()
+    unchanged(ANSWER)
+    end=p.evaluate('scrollY')
+    assert end>pos+100
+    p.evaluate("endStream()")
+    expect(q('#sendBtn')).to_be_enabled()
+    p.wait_for_timeout(180)
+    assert abs(p.evaluate('scrollY')-end)<2
+    check(p.evaluate("readBlock.isConnected") and q('.msg.assistant').last.locator('code').first.inner_text()=='风吹花海\n\n保持机位不变。',('Gemini' if native else 'Chat')+' 流式长回答、手动滚动、点最新后续写和结束时阅读位置稳定')
+    q('.msg.assistant').last.locator('.md-block .video-text').first.click()
+    check(q('#videoPrompt').input_value()=='风吹花海\n\n保持机位不变。','提示词段落一键转视频草稿')
+    q('#chatViewBtn').click()
+
+def video_models(p):
+    q=p.locator
+    q('#videoViewBtn').click()
+    choose=lambda key:q('[data-video-model="'+key+'"]').click()
+    def submit():
+        q('#videoPrompt').fill('立即')
+        q('#videoGenerateBtn').click()
+        expect(q('#videoOutput video')).to_be_visible(timeout=6500)
+        expect(q('#videoGenerateBtn')).to_be_enabled()
+        return last('/api/generate')[1]
+    def file(selector,files):
+        q(selector).set_input_files(files)
+        expect(q('#videoInputs')).to_be_enabled()
+    assert q('#videoModels button').count()==4
+    choose('happywan')
+    q('#videoDuration').select_option('45')
+    q('#videoAspect').select_option('adaptive')
+    q('#generateAudio').uncheck()
+    file('#videoImageFiles',[dict(FILE,name='照片'+str(i)+'.png') for i in range(50)])
+    expect(q('#videoImagePreview img')).to_have_count(50)
+    file('#videos',tmp/'long.mp4')
+    file('#audios',tmp/'long.wav')
+    q('.thumb-order').first.select_option('2')
+    check(q('#videoImagePreview img').nth(2).get_attribute('alt')=='照片0.png','参考图可调整顺序')
+    r=submit()
+    check(r['model']=='happywan' and r['duration']==45 and r['aspectRatio']=='adaptive' and r['audio'] is False and len(r['images'])==50 and r['audios'] and r['videos'],'HappyWan 50 张参考图、45 秒、自适应和静音')
+    choose('wan-3.0')
+    check(q('#videoGenerateBtn').is_disabled() and q('#mediaConflict').is_visible(), '换模型保留素材，超限时阻止误发')
+    choose('happywan')
+    q('#useEndpoints').click()
+    r=submit()
+    check(r['firstFrame']==r['lastFrame']==IMAGE and not {'videos','images','audios'}.intersection(r),'HappyWan 首尾帧排除音视频和图组')
+    choose('minimax-h3')
+    q('#firstPreview button').click()
+    check(q('#videoGenerateBtn').is_disabled() and q('#clipPanel').is_hidden(),'MiniMax H3 两帧必填，禁止参考视频')
+    file('#firstFrame',FILE)
+    q('#swapFrames').click()
+    q('#videoDuration').select_option('15')
+    q('#videoResolution').select_option('1080p')
+    q('#videoAspect').select_option('portrait')
+    q('#promptSkill').uncheck()
+    r=submit()
+    check(r['model']=='minimax-h3' and r['promptSkill'] is False and r['duration']==10 and r['aspectRatio']=='portrait' and 'audio' not in r and 'videos' not in r,'MiniMax H3 竖屏、提示优化及 1080p 时长约束')
+    q('#refMix').click()
+    q('#videoImageClearBtn').click()
+    file('#videoImageFiles',FILE)
+    q('#videoResolution').select_option('768p')
+    r=submit()
+    check(r['resolution']=='768p' and r['images']==[IMAGE] and len(r['audios'])==1 and 'videos' not in r,'MiniMax 768p 图片与音频')
+    choose('agnes-video-2.5')
+    q('#videoResolution').select_option('2k')
+    q('#videoDuration').select_option('4')
+    q('#clips input[type=number]').fill('15')
+    check(q('#videoGenerateBtn').is_disabled(),'Agnes 禁止超过片长的起点')
+    q('#clips input[type=number]').fill('3')
+    q('#clips input[type=checkbox]').check()
+    r=submit()
+    check(r['model']=='agnes-video-2.5' and r['resolution']=='2k' and r['videos'][0]['startSeconds']==3 and r['videos'][0]['requireAudio']=='true' and 'promptSkill' not in r,'Agnes 2K、分段起点和音轨要求')
+    q('#shotEditor summary').click()
+    q('#addShot').click()
+    q('.shot-row textarea').first.fill('雨滴')
+    q('.shot-row select').first.select_option('缓慢推进')
+    assert q('#videoGenerateBtn').is_disabled()
+    q('#addShot').click()
+    q('.shot-row textarea').last.fill('停在叶尖')
+    q('#videoPrompt').fill('下雨了')
+    q('#videoGenerateBtn').click()
+    expect(q('#backgroundVideo')).to_be_visible()
+    q('#backgroundVideo').click()
+    r=last('/api/generate')[1]
+    check('0–3 秒' in r['prompt'] and '3–4 秒' in r['prompt'] and '缓慢推进' in r['prompt'], '按秒编排镜头，时间轴附入提示词')
+    q('#resetShots').click()
+    choose('happywan')
+    r=submit()
+    assert r['model']=='happywan' and r['duration']==45 and list(r['videos'][0])==['url']
+    p.wait_for_function("runningJobs.size===0",timeout=7000)
+    check(p.evaluate("taskList('video').slice(0,2).every(t=>t.status==='succeeded')") and 'HappyWan' in q('#videoStatus').inner_text(),'后台并行，前一任务完成不会覆盖新预览')
+    q('#videoHistory .reuse-job').nth(1).click()
+    check(q('#videoResolution').input_value()=='2k' and q('#videoPrompt').input_value().startswith('下雨了'),'恢复视频模型和分镜，不自动提交')
+    q('#videoDuration').select_option('11')
+    p.reload()
+    q('#videoViewBtn').click()
+    check(q('#videoDuration').input_value()=='11' and 'Agnes' in q('#activeVideoName').inner_text() and not p.evaluate("/data:(image|video|audio)/.test(JSON.stringify(localStorage))"),'保存选中的视频模型和时长，排除参考素材')
+
+def extras(p):
+    q=p.locator
+    q('#chatViewBtn').click()
+    q('#chatContext').click()
+    q('#apiMode').select_option('chat')
+    q('#modelSelect').select_option('gpt-6.3-astra')
+    q('#historyDepth').select_option('0')
+    q('#responseAPI').select_option('responses')
+    q('#applySettings').click()
+    q('#imageFiles').set_input_files(FILE)
+    expect(q('#attachPreview img')).to_be_visible()
+    send(p,'看图')
+    r=last('/responses')[1]
+    check(r['store']==False and len(r['input'])==1 and r['input'][0]['content'][1]=={'type':'input_image','image_url':IMAGE} and q('.msg.assistant').last.locator('p').inner_text()=='第一次回答','Responses 视觉流、无上下文和去重')
+    q('#chatContext').click()
+    q('#historyDepth').select_option('6')
+    q('#applySettings').click()
+    send(p,'JSON')
+    check(len(last('/responses')[1]['input'])==7 and q('.msg.assistant').last.locator('p').inner_text()=='第二次回答','Responses JSON 和最近三轮上下文')
+    q('#documentFiles').set_input_files([tmp/'sound.wav',movie])
+    expect(q('#contextMode')).to_have_text('Gemini 原生')
+    expect(q('#sendBtn')).to_be_enabled()
+    send(p,'听写并分析画面')
+    parts=last(':streamGenerateContent')[1]['contents'][-1]['parts']
+    check([m['inlineData']['mimeType'] for m in parts[1:]]==['audio/wav','video/mp4'],'原生 Gemini 发送内联音视频')
+    q('#imageViewBtn').click()
+    def model(name):
+        q('#chatContext').click()
+        q('#modelSelect').select_option(name)
+        q('#applySettings').click()
+    model('nano-banana-3')
+    q('#aspectRatio').select_option('1:8')
+    q('#advancedImage').click()
+    q('#nanoAction').select_option('layers')
+    q('#closeRender').click()
+    n=len(traffic)
+    q('#prompt').fill('拆层')
+    q('#sendBtn').click()
+    check(q('#sendWarning').is_visible() and len(traffic)==n,'Nano Banana 3 拆层缺图不发送')
+    q('#imageFiles').set_input_files(FILE)
+    expect(q('#attachPreview img')).to_be_visible()
+    send(p,'拆层')
+    r=last('/api/generate')[1]
+    check('独立图层' in r['prompt'] and r['aspectRatio']=='1:8' and 'quality' not in r,'官方目录手选 Nano Banana 3 拆层与超长比例')
+    model('gpt-image-2.6')
+    q('#aspectRatio').select_option('9:16')
+    q('#advancedImage').click()
+    q('#renderFormat').select_option('svg')
+    q('#renderBackground').select_option('transparent')
+    q('#closeRender').click()
+    send(p,'立即')
+    r=last('/api/generate')[1]
+    check(r['outputFormat']=='svg' and r['background']=='transparent' and r['aspectRatio']=='9:16' and 'imageSize' not in r,'GPT Image 2.6 透明 SVG，使用比例值')
+    model('gpt-image-2.6-flare')
+    q('#imageSize').select_option('4K')
+    q('#advancedImage').click()
+    q('#renderQuality').select_option('max')
+    q('#renderFormat').select_option('gif')
+    assert q('#renderFormat option[value=svg]').count()==0
+    q('#closeRender').click()
+    send(p,'立即')
+    r=last('/api/generate')[1]
+    check(r['outputFormat']=='gif' and r['quality']=='max' and r['aspectRatio']=='2160x3840' and 'background' not in r,'Flare 竖图 4K 像素换算及 GIF 画质，选项隔离')
+    q('#advancedImage').click()
+    q('#usePixels').check()
+    q('#pixelWidth').fill('123')
+    q('#closeRender').click()
+    expect(q('#renderError')).not_to_be_empty()
+    q('#pixelWidth').fill('1600')
+    q('#pixelHeight').fill('960')
+    q('#closeRender').click()
+    send(p,'立即')
+    check(last('/api/generate')[1]['aspectRatio']=='1600x960','自定义画布尺寸校验与提交')
+    model('nano-banana-2-4k-cl')
+    check(q('#imageSize').input_value()=='4K' and q('#imageSize option').count()==1 and q('#advancedImage').is_hidden(),'固定分辨率的 Nano Banana 渠道')
+
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         tmp=Path(tmp)
@@ -443,6 +661,13 @@ if __name__=='__main__':
         jobs={};errors=[];traffic=[]
         p=start(b)
         try:
+            configure(p)
+            stable_stream(p)
+            stable_stream(p,True)
+            video_models(p)
+            extras(p)
+            p.context.close()
+            p=start(b)
             chat(p)
             video(p)
             p.context.close()

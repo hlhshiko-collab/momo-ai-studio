@@ -121,7 +121,15 @@ function fitPrompt() {
   if (el.scrollHeight) el.style.height = Math.min(el.scrollHeight + 2, Math.min(220, innerHeight * 0.28)) + 'px';
 }
 $('prompt').oninput = fitPrompt;
-$('prompt').onfocus = () => requestAnimationFrame(() => $('chatForm').scrollIntoView({ block: 'nearest' }));
+$('prompt').onfocus = () =>
+  requestAnimationFrame(() => {
+    if (
+      document.activeElement === $('prompt') &&
+      !requestInProgress &&
+      !$('chatWorkspace').classList.contains('has-thread')
+    )
+      $('chatForm').scrollIntoView({ block: 'nearest' });
+  });
 if (window.ResizeObserver)
   new ResizeObserver(() => {
     document.documentElement.style.setProperty('--dock', $('composeDock').offsetHeight + 'px');
@@ -230,3 +238,45 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
     }
   });
 }
+
+$('advancedImage').onclick = () => {
+  syncCreator();
+  $('renderError').textContent = '';
+  $('renderSettings').showModal();
+};
+$('closeRender').onclick = () => {
+  if ($('usePixels').checked) {
+    try {
+      grsaiImageOptions(selectedModel(), state.pendingImages);
+    } catch (e) {
+      $('renderError').textContent = e.message;
+      return;
+    }
+  }
+  $('renderSettings').close();
+};
+$('renderSettings').oninput = () => {
+  $('renderError').textContent = '';
+  updateRenderHint();
+};
+$('renderSettings').onchange = updateRenderHint;
+for (const id of ['imageSize', 'aspectRatio']) {
+  $(id).addEventListener('change', () => {
+    syncCreator();
+    saveActiveSessionConfig();
+  });
+}
+$('messages').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-action="to-video"]');
+  if (!button) return;
+  const text =
+    button.closest('.md-block')?.querySelector('code')?.textContent ||
+    button.closest('.msg')?.querySelector('.msg-body')?._rawContent;
+  if (!text?.trim()) return;
+  if (videoBusy || readingVideoPhotos || readingMedia) return notify('请先结束素材处理或把视频转入后台。');
+  if ($('videoPrompt').value.trim() && !confirm('用这段文字替换视频提示词？已有素材和分镜会保留。')) return;
+  $('videoPrompt').value = text.trim();
+  setWorkspace('video');
+  $('videoPrompt').scrollIntoView({ block: 'center' });
+  notify('已填入提示词，请检查分镜和素材后再生成。');
+});

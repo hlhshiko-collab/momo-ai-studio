@@ -38,12 +38,23 @@ const CONFIG_FIELDS = [
   'imageSize',
   'modelSelect',
   'manualModel',
+  'historyDepth',
+  'responseAPI',
   'temperature',
   'maxTokens',
   'systemPrompt',
 ];
 // API 地址与 Key 为全局设置；调用模式、模型和生成参数按会话独立保存。
-const SESSION_CONFIG_FIELDS = ['apiMode', 'aspectRatio', 'imageSize', 'temperature', 'maxTokens', 'systemPrompt'];
+const SESSION_CONFIG_FIELDS = [
+  'apiMode',
+  'aspectRatio',
+  'imageSize',
+  'historyDepth',
+  'responseAPI',
+  'temperature',
+  'maxTokens',
+  'systemPrompt',
+];
 const PROVIDER_STORE_KEY = 'momo_ai_studio_providers_v18';
 const PROVIDER_DEFAULTS = {
   active: 'grsai',
@@ -325,11 +336,18 @@ function applySessionConfig(session) {
   config.apiMode = mode;
   SESSION_CONFIG_FIELDS.forEach((id) => {
     const el = $(id);
+    if (
+      el &&
+      (id === 'aspectRatio' || id === 'imageSize') &&
+      !Array.from(el.options).some((o) => o.value === config[id])
+    )
+      el.add(new Option(config[id], config[id]));
     if (el) el.value = config[id];
   });
   const saved = savedModel(mode, session);
   $('manualModel').value = saved?.manual && saved.id ? saved.id : '';
   $('modelSelect').replaceChildren(new Option('正在恢复此会话的模型…', ''));
+  if (saved?.id && !saved.manual) $('modelSelect').replaceChildren(new Option(saved.id, saved.id));
   refreshModeGuidance();
   updateChatContext();
   return mode;
@@ -1315,12 +1333,18 @@ function addMessage(role, content = '', meta = {}) {
     copyBtn.textContent = '复制这条回复';
     copyBtn.dataset.action = 'copy-message';
     copyBtn.dataset.defaultText = '复制这条回复';
-    actions.append(copyBtn);
+    const toVideo = document.createElement('button');
+    toVideo.type = 'button';
+    toVideo.className = 'msg-copy video-text';
+    toVideo.textContent = '转为视频提示词';
+    toVideo.dataset.action = 'to-video';
+    actions.append(copyBtn, toVideo);
     el.append(actions);
   }
   $('messages').append(el);
   if (renderingHistory) return body;
   saveHistory();
+  if (requestInProgress && (role === 'user' || !content)) return body;
   el.scrollIntoView({
     behavior: requestInProgress || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     block: 'end',
@@ -1408,23 +1432,29 @@ function refreshModeGuidance() {
   $('attachBtn').title = generating ? '上传参考图' : '上传图片识别';
   $('attachBtn').setAttribute('aria-label', $('attachBtn').title);
   $('attachBtn').querySelector('span').textContent = generating ? '参考图' : '图片';
-  const fixed = image && (!grsai || gpt);
+  const fixed = image && (!grsai || (gpt && !imageSpec(selectedModel()).gpt));
   $('imageBar').hidden = !generating || fixed;
   for (const id of ['imageSize', 'aspectRatio']) $(id).parentElement.hidden = fixed;
   $('modeHint').textContent = grsai
     ? {
         chat: '看图请选择支持视觉的模型。支持文本和代码文件。',
-        v1beta: 'Gemini 文字模型可分析图片和 PDF。带 image 的原生图像模型使用图像输出，须渠道支持。',
+        v1beta:
+          'Gemini 文字模型可分析图片、PDF 和短音视频，需渠道支持。带 image 的原生图像模型使用图像输出，须渠道支持。',
         images: gpt
-          ? 'GPT Image 输出 1024 × 1024，支持参考图。'
-          : '使用 Nano Banana 或 GPT Image 生成图片，上传原图即可修改。',
+          ? fixed
+            ? '当前旧版图片模型输出 1024 × 1024。'
+            : '按型号显示尺寸和画质。GPT Image 2.6 可选 GIF 和 SVG。'
+          : 'Nano Banana 3 可拆层或生成透明图。列表中的官方目录需当前 Key 支持。',
       }[mode]
     : 'Gemini 文字模型可看图和读取文件，图片模型可生图、修改原图。';
   hint.textContent = generating
     ? fixed
       ? '输出 1024 × 1024 · 请手动保存图片'
       : '最多 4 张参考图 · 请手动保存图片'
-    : '支持识图和文件提问';
+    : isGeminiChat()
+      ? '支持图片、PDF、音视频与文本文件'
+      : '支持识图和文件提问';
+  syncCreator();
   if (!photoPrompt())
     $('prompt').placeholder = generating ? '描述画面，或上传原图并说明修改要求…' : '输入问题，或添加图片和文件…';
   window.syncStudio?.();
@@ -1433,17 +1463,13 @@ function finishChatRequest() {
   saveHistory();
   setRequestBusy(false);
   $('sendBtn').disabled = false;
-  // Avoid raising the phone keyboard or stealing focus from the question directory.
-  if (matchMedia('(pointer:fine)').matches && [document.body, $('sendBtn')].includes(document.activeElement)) {
-    $('prompt').focus({ preventScroll: true });
-  }
+  window.refreshChatQuickNav?.();
 }
 function setRequestBusy(value) {
   requestInProgress = !!value;
-  if (requestInProgress) window.chatReading?.begin();
   document.body.classList.toggle('request-busy', requestInProgress);
   document.querySelector('.settings-content').inert = requestInProgress;
-  for (const id of ['attachBtn', 'fileBtn', 'aspectRatio', 'imageSize', 'applySettings'])
+  for (const id of ['attachBtn', 'fileBtn', 'advancedImage', 'aspectRatio', 'imageSize', 'applySettings'])
     $(id).disabled = requestInProgress;
   $('attachPreview').inert = requestInProgress;
   window.fitPrompt?.();
@@ -1493,7 +1519,7 @@ function idsForMode(mode, ids) {
     return ids
       .filter((id) => /gemini/i.test(id))
       .sort((a, b) => Number(nativeImageModel(a)) - Number(nativeImageModel(b)));
-  return ids.filter((id) => !isGrsaiImage(id) && !/^wan-|^veo|^happywan|^agnes-video|^gemini-.*-image/i.test(id));
+  return ids.filter((id) => !isGrsaiImage(id) && !isVideoId(id) && !/^gemini-.*-image/i.test(id));
 }
 function populateModelOptions(mode, ids) {
   const sel = $('modelSelect');
@@ -1510,6 +1536,7 @@ function populateModelOptions(mode, ids) {
   sel.replaceChildren();
   if (!Array.isArray(ids) || !ids.length) {
     sel.add(new Option('该模式暂无可用模型列表', ''));
+    addCatalogChoices(mode);
     state.modelIds = [];
     $('manualModel').value = saved?.manual && saved.id ? saved.id : '';
     updateChatContext();
@@ -1519,6 +1546,7 @@ function populateModelOptions(mode, ids) {
   state.modelIds = ids.slice();
   sel.add(new Option('请选择模型…', ''));
   ids.forEach((id) => sel.add(new Option(id, id)));
+  addCatalogChoices(mode);
   $('manualModel').value = saved?.manual && saved.id ? saved.id : '';
   if (saved?.manual && saved.id) {
     sel.value = ids.includes(saved.id) ? saved.id : '';
@@ -1631,6 +1659,7 @@ function activateModeModels(mode, { autoFetch = true, quiet = false } = {}) {
   $('modelSelect').replaceChildren(new Option('获取列表或手动填写模型 ID', ''));
   if (saved?.id && !saved.manual) $('modelSelect').replaceChildren(new Option(saved.id, saved.id));
   $('manualModel').value = saved?.manual ? saved.id : '';
+  addCatalogChoices(mode);
   refreshModeGuidance();
   updateChatContext();
   if (autoFetch && $('apiKey').value.trim()) fetchModelList({ quiet });
@@ -1700,7 +1729,7 @@ function photoFeedback(text, error = false) {
 }
 async function preparePhoto(file, remaining) {
   if (!file.size) throw new Error('文件为空，请先把照片下载到手机。');
-  if (remaining <= 0) throw new Error('已达到 14 MB 总大小限制，请移除部分图片。');
+  if (remaining <= 0) throw new Error('已达到图片总大小限制，请移除部分图片。');
   // Some phone galleries send a blank MIME type or application/octet-stream.
   const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
   const head = String.fromCharCode(...bytes);
@@ -1727,16 +1756,22 @@ async function preparePhoto(file, remaining) {
     if (!mime || file.size > limit) {
       // The original stays on the phone. Resize only the copy sent with this request.
       const canvas = document.createElement('canvas');
-      const scale = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight));
-      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('手机内存不足，请选较小的照片。');
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
-      canvas.width = canvas.height = 0;
+      // A large batch can have a much smaller budget per reference. Adapt the
+      // working canvas before reading the next photo instead of retaining full originals.
+      let scale = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight));
+      for (let pass = 0; pass < 4; pass++) {
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('手机内存不足，请选较小的照片。');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', pass ? 0.84 : 0.9));
+        canvas.width = canvas.height = 0;
+        if (!blob || blob.size <= limit) break;
+        scale *= Math.min(0.85, Math.sqrt(limit / blob.size) * 0.92);
+      }
       if (!blob || blob.size > limit) throw new Error('处理后仍超出大小限制，请减少张数或选择较小的图片。');
       mime = blob.type;
     }
@@ -1935,14 +1970,21 @@ $('documentFiles').addEventListener('change', async () => {
         continue;
       }
       const ext = fileExt(file.name);
-      if (file.type === 'application/pdf' || ext === 'pdf') {
+      const mediaMime = {
+        mp4: 'video/mp4',
+        webm: 'video/webm',
+        mp3: 'audio/mpeg',
+        wav: 'audio/wav',
+        m4a: 'audio/mp4',
+      }[ext.toLowerCase()];
+      if (file.type === 'application/pdf' || ext === 'pdf' || typeof mediaMime === 'string') {
         try {
           const dataUrl = await fileToDataUrl(file);
           if (target !== activeSessionId) return;
           state.pendingFiles.push({
-            kind: 'pdf',
+            kind: mediaMime ? 'media' : 'pdf',
             name: file.name,
-            mimeType: 'application/pdf',
+            mimeType: mediaMime || 'application/pdf',
             dataUrl,
             base64: dataUrl.split(',')[1] || '',
             size: file.size,
@@ -1950,7 +1992,7 @@ $('documentFiles').addEventListener('change', async () => {
           totalBytes += file.size;
           added++;
         } catch (e) {
-          status('读取 PDF 失败：' + e.message);
+          status('读取附件失败：' + e.message);
         }
       } else if (file.type.startsWith('text/') || TEXT_FILE_EXTS.has(ext)) {
         if (file.size > 1024 * 1024) {
@@ -1967,16 +2009,23 @@ $('documentFiles').addEventListener('change', async () => {
           status('读取文本文件失败：' + e.message);
         }
       } else {
-        status('暂不支持该文件类型：' + file.name + '。请使用 PDF、TXT、MD、CSV、JSON 或文本/代码文件。');
+        status(
+          '暂不支持该文件类型：' +
+            file.name +
+            '。请使用 MP4、WebM、MP3、M4A、WAV、PDF、TXT、MD、CSV、JSON 或文本/代码文件。'
+        );
       }
     }
     renderPendingImages();
     if (added) {
       if (providerId() === 'grsai' || $('apiMode').value === 'chat') {
-        if ($('apiMode').value === 'chat' && state.pendingFiles.some((f) => f.kind === 'pdf')) {
+        if (
+          $('apiMode').value === 'chat' &&
+          state.pendingFiles.some((f) => f.kind === 'pdf' || f.kind === 'media')
+        ) {
           $('apiMode').value = 'v1beta';
           $('apiMode').dispatchEvent(new Event('change', { bubbles: true }));
-          status('已切换至 Gemini 原生，请确认模型后发送 PDF。');
+          status('已切换至 Gemini 原生，请确认模型后发送附件。');
         } else status('文件已添加，请确认当前对话模型后发送。');
       } else if (!['v1beta', 'v1'].includes($('apiMode').value)) {
         $('apiMode').value = 'v1beta';
@@ -1992,10 +2041,19 @@ function downloadImage(src) {
   const mime = (src.match(/^data:([^;,]+)/) || [])[1] || 'image/png';
   const ext = (mime.split('/')[1] || 'png').replace('jpeg', 'jpg').replace('svg+xml', 'svg');
   const filename = 'ai-studio-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
-  const trigger = (url) => {
+  const trigger = (url, type) => {
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename;
+    const actual =
+      {
+        'image/png': 'png',
+        'image/gif': 'gif',
+        'image/svg+xml': 'svg',
+        'image/webp': 'webp',
+        'image/jpeg': 'jpg',
+        'image/avif': 'avif',
+      }[type?.split(';')[0]] || src.match(/\.(png|gif|svg|webp|jpg|avif)(?:[?#]|$)/i)?.[1];
+    a.download = actual ? filename.replace(/\.\w+$/, '.' + actual) : filename;
     a.rel = 'noopener';
     document.body.appendChild(a);
     a.click();
@@ -2012,7 +2070,7 @@ function downloadImage(src) {
     })
     .then((blob) => {
       const url = URL.createObjectURL(blob);
-      trigger(url);
+      trigger(url, blob.type);
       setTimeout(() => URL.revokeObjectURL(url), 30000);
     })
     .catch(() => {
@@ -2122,7 +2180,7 @@ function addImageResult(src, label = '生成的图片') {
 function formatElapsed(ms) {
   return (ms / 1000).toFixed(1) + ' 秒';
 }
-function beginProgress(title) {
+function beginProgress(title, textReply = false) {
   const card = document.createElement('div');
   card.className = 'request-progress';
   const head = document.createElement('div');
@@ -2143,7 +2201,7 @@ function beginProgress(title) {
   head.append(heading, time);
   card.append(head, rail, detail);
   $('messages').append(card);
-  card.scrollIntoView({ behavior: 'instant', block: 'end' });
+  if (!textReply) card.scrollIntoView({ behavior: 'instant', block: 'end' });
   const started = performance.now();
   const timer = setInterval(() => {
     time.textContent = '已耗时 ' + formatElapsed(performance.now() - started);
@@ -2203,12 +2261,14 @@ async function sendGeminiChat(prompt, model, files, tracker, answerEl, images, h
     ...images.map((img) => ({ inlineData: { mimeType: img.mimeType, data: img.base64 } })),
   ];
   files.forEach((file) => {
-    if (file.kind === 'pdf') parts.push({ inlineData: { mimeType: 'application/pdf', data: file.base64 } });
+    if (file.kind === 'pdf' || file.kind === 'media')
+      parts.push({ inlineData: { mimeType: file.mimeType, data: file.base64 } });
     else parts.push({ text: '\n\n【附件文件：' + file.name + '】\n' + file.text + '\n【文件结束】' });
   });
-  const contents = state.messages
-    .slice(-100)
-    .map((item) => ({ role: item.role === 'assistant' ? 'model' : 'user', parts: [{ text: item.content }] }));
+  const contents = chatContextItems().map((item) => ({
+    role: item.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: item.content }],
+  }));
   contents.push({ role: 'user', parts });
   const url = geminiEndpoint(model).replace(':generateContent', ':streamGenerateContent') + '?alt=sse';
   const payload = { contents };
@@ -2237,9 +2297,8 @@ async function sendGeminiChat(prompt, model, files, tracker, answerEl, images, h
       .join('');
     if (!delta) return;
     answer += delta;
-    answerEl.textContent = answer;
+    streamMarkdown(answerEl, answer);
     updateProgress(tracker, 'AI 正在回复，已接收 ' + answer.length.toLocaleString() + ' 个字符…');
-    window.chatReading?.follow(answerEl);
   }
   if ((res.headers.get('content-type') || '').includes('application/json')) {
     const data = await res.json();
@@ -2248,8 +2307,7 @@ async function sendGeminiChat(prompt, model, files, tracker, answerEl, images, h
     await readEvents(res, receive);
   }
   if (!answer) throw new Error('模型已结束响应，但没有返回可显示的文字内容。');
-  renderAssistantMarkdown(answerEl, answer);
-  window.chatReading?.follow(answerEl.closest('.msg'));
+  finishMarkdown(answerEl, answer);
   state.messages.push({ role: 'user', content: historyText }, { role: 'assistant', content: answer });
   saveHistory();
   return answer;
@@ -2462,16 +2520,14 @@ async function generateGrsaiImage(prompt, model, tracker, images) {
   const baseUrl = grsaiOrigin(),
     auth = headers();
   const endpoint = baseUrl + '/v1/api/generate';
-  const isNano = /nano[-_]?banana/i.test(model);
-  const ratio = $('aspectRatio').value || '1:1';
-  const payload = { model, prompt, images: images.map((img) => img.dataUrl), replyType: 'async' };
-  if (isNano) {
-    payload.aspectRatio = ratio;
-    payload.imageSize = $('imageSize').value || '1K';
-  } else {
-    payload.aspectRatio = '1024x1024';
-    payload.quality = 'auto';
-  }
+  const action = model === 'nano-banana-3' ? nanoPrompts[$('nanoAction').value] : null;
+  const payload = {
+    model,
+    prompt: action ? [prompt, action].join('\n\n') : prompt,
+    images: images.map((img) => img.dataUrl),
+    replyType: 'async',
+    ...grsaiImageOptions(model, images),
+  };
   updateProgress(tracker, '正在提交 Grsai 图片生成任务…');
   status('正在调用 Grsai 图片接口：' + endpoint);
   return await submitImageJob(baseUrl, auth, payload, tracker);
@@ -2614,6 +2670,10 @@ $('chatForm').addEventListener('submit', async (e) => {
   const grsai = providerId() === 'grsai';
   const referenceImages = state.pendingImages.slice(),
     pendingFiles = state.pendingFiles.slice();
+  if (grsai && isVideoId(model)) {
+    sendWarning('请在「视频」页面选择对应模型生成视频。');
+    return;
+  }
   if (grsai && mode === 'chat' && isGrsaiImage(model)) {
     mode = 'images';
     $('apiMode').value = mode;
@@ -2625,6 +2685,14 @@ $('chatForm').addEventListener('submit', async (e) => {
   if (grsai && mode === 'images' && !isGrsaiImage(model)) {
     sendWarning('请选择 Nano Banana 或 GPT Image 模型。');
     return;
+  }
+  if (grsai && mode === 'images') {
+    try {
+      grsaiImageOptions(model, referenceImages);
+    } catch (e) {
+      sendWarning(e.message);
+      return;
+    }
   }
   if (grsai && mode === 'v1beta' && !/gemini/i.test(model)) {
     sendWarning('Gemini 原生模式请选择 Gemini 模型。');
@@ -2640,6 +2708,10 @@ $('chatForm').addEventListener('submit', async (e) => {
   }
   if (pendingFiles.length && grsai && mode === 'v1beta' && nativeImageModel(model)) {
     sendWarning('文件提问请选择 Gemini 文字模型，当前模型用于生成图片。');
+    return;
+  }
+  if (pendingFiles.some((f) => f.kind === 'media') && !isGeminiChat()) {
+    sendWarning('短音视频分析需要选择 Gemini 原生文字模型。');
     return;
   }
   const textFiles = mode === 'chat' && pendingFiles.every((f) => f.kind === 'text');
@@ -2667,8 +2739,9 @@ $('chatForm').addEventListener('submit', async (e) => {
     $('prompt').value = '';
     window.fitPrompt?.();
     $('sendBtn').disabled = true;
-    const tracker = beginProgress('正在等待 Gemini 回复');
+    const tracker = beginProgress('正在等待 Gemini 回复', true);
     const answerEl = addMessage('assistant', '');
+    window.chatReading?.begin(tracker.card);
     try {
       await sendGeminiChat(text, model, pendingFiles, tracker, answerEl, referenceImages, historyText);
       finishProgress(tracker, true, 'Gemini 已返回完整答复。');
@@ -2677,7 +2750,7 @@ $('chatForm').addEventListener('submit', async (e) => {
       status('回答完成：' + model);
     } catch (err) {
       const error = 'Gemini 请求失败：' + explainApiError(err.message);
-      renderAssistantMarkdown(answerEl, error);
+      interruptMarkdown(answerEl, error);
       finishProgress(tracker, false, error);
       status(error);
     } finally {
@@ -2711,7 +2784,8 @@ $('chatForm').addEventListener('submit', async (e) => {
     }
     return;
   }
-  endpoint = base() + '/chat/completions';
+  const responses = grsai && !$('responseField').hidden && $('responseAPI').value === 'responses';
+  endpoint = base() + (responses ? '/responses' : '/chat/completions');
   setRequestBusy(true);
   const outgoing = [];
   const system = $('systemPrompt').value.trim();
@@ -2726,20 +2800,22 @@ $('chatForm').addEventListener('submit', async (e) => {
         ...referenceImages.map((img) => ({ type: 'image_url', image_url: { url: img.dataUrl } })),
       ]
     : inputText;
-  outgoing.push(...state.messages.slice(-100), { role: 'user', content: userContent });
+  outgoing.push(...chatContextItems(), { role: 'user', content: userContent });
   addMessage('user', historyUserText);
   $('prompt').value = '';
   window.fitPrompt?.();
   $('sendBtn').disabled = true;
-  const tracker = beginProgress('正在等待 AI 回复');
+  const tracker = beginProgress('正在等待 AI 回复', true);
   const answerEl = addMessage('assistant', '');
+  window.chatReading?.begin(tracker.card);
   let answer = '';
   try {
-    const payload = { model, messages: outgoing, stream: true };
+    const payload = responses ? asResponsesInput(outgoing, model) : { model, messages: outgoing, stream: true };
     const temp = Number($('temperature').value);
-    if (Number.isFinite(temp) && temp >= 0 && temp <= 2) payload.temperature = temp;
+    if (!responses && Number.isFinite(temp) && temp >= 0 && temp <= 2) payload.temperature = temp;
     const max = Number($('maxTokens').value);
-    if ($('maxTokens').value.trim() && Number.isInteger(max) && max > 0) payload.max_tokens = max;
+    if ($('maxTokens').value.trim() && Number.isInteger(max) && max > 0)
+      payload[responses ? 'max_output_tokens' : 'max_tokens'] = max;
     status('正在调用模型：' + model);
     updateProgress(tracker, '请求已发送，等待模型首段回复…');
     const res = await apiFetch(endpoint, {
@@ -2758,29 +2834,33 @@ $('chatForm').addEventListener('submit', async (e) => {
       else if (delta && typeof delta === 'object' && typeof delta.text === 'string') piece = delta.text;
       if (piece) {
         answer += piece;
-        answerEl.textContent = answer;
+        streamMarkdown(answerEl, answer);
         updateProgress(tracker, 'AI 正在回复，已接收 ' + answer.length.toLocaleString() + ' 个字符…');
         tracker.time.textContent = '已耗时 ' + formatElapsed(performance.now() - tracker.started);
-        window.chatReading?.follow(answerEl);
       }
     };
     if (contentType.includes('application/json')) {
       const data = await res.json();
       if (data?.error) throw new Error(data.error.message || JSON.stringify(data.error));
-      appendDelta(data?.choices?.[0]?.message?.content);
+      appendDelta(responses ? responseText(data) : data?.choices?.[0]?.message?.content);
     } else {
       if (!res.body) throw new Error('浏览器未提供流式响应读取能力。');
       await readEvents(res, (chunk) => {
         if (chunk.error) throw Error(chunk.error.message || String(chunk.error));
-        appendDelta(chunk?.choices?.[0]?.delta?.content);
+        if (responses) {
+          if (['response.output_text.delta', 'response.refusal.delta'].includes(chunk.type))
+            appendDelta(chunk.delta);
+          else if (chunk.type === 'response.completed' && !answer) appendDelta(responseText(chunk.response));
+          else if (['response.failed', 'response.incomplete', 'error'].includes(chunk.type))
+            throw Error(chunk.response?.error?.message || chunk.message || '回答未完成，请检查输出限制。');
+        } else appendDelta(chunk?.choices?.[0]?.delta?.content);
       });
     }
     if (!answer)
       throw new Error(
         '请求已发出但没有收到文本。若错误为 503 No available channel，通常需要服务商检查模型渠道/分组；网页无法自行修复服务端渠道。'
       );
-    renderAssistantMarkdown(answerEl, answer);
-    window.chatReading?.follow(answerEl.closest('.msg'));
+    finishMarkdown(answerEl, answer);
     state.messages.push({ role: 'user', content: historyUserText }, { role: 'assistant', content: answer });
     saveHistory();
     if (referenceImages.length) clearPendingImages();
@@ -2788,7 +2868,7 @@ $('chatForm').addEventListener('submit', async (e) => {
     finishProgress(tracker, true, '已接收完整回复，共 ' + answer.length.toLocaleString() + ' 个字符。');
     status('回答完成。当前模型：' + model);
   } catch (err) {
-    renderAssistantMarkdown(answerEl, '调用失败：' + explainApiError(err.message));
+    interruptMarkdown(answerEl, '调用失败：' + explainApiError(err.message));
     finishProgress(tracker, false, explainApiError(err.message));
     status('调用失败：' + explainApiError(err.message));
   } finally {

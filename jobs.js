@@ -3,6 +3,7 @@
 const VIDEO_TASKS_KEY = 'momo_ai_studio_video_tasks_v1';
 const IMAGE_TASKS_KEY = 'studio_image_tasks_v19';
 const runningJobs = new Set();
+const videoProgress = new Map();
 const taskTime = (t) => Number(t.createdAt) || 0;
 const jobNames = {
   running: '生成中',
@@ -59,8 +60,11 @@ function paintJobs(target, tasks) {
     title.textContent = isVideo ? t.prompt || 'Wan 3.0' : t.model || '图片生成';
     const waiting = ['running', 'paused'].includes(t.status);
     const state = waiting && !runningJobs.has(t.id) ? '待查询' : jobNames[t.status] || '未知';
+    const value = videoProgress.get(t.id);
     meta.textContent = [
-      state,
+      state + (isVideo && Number.isFinite(value) ? ' ' + value + '%' : ''),
+      isVideo ? videoCatalog[t.model]?.name || 'Wan 3.0' : '',
+      isVideo ? t.aspectRatio : '',
       t.resolution,
       isVideo && t.duration ? t.duration + ' 秒' : '',
       Number.isFinite(t.usage?.credits) ? t.usage.credits + ' 积分' : '',
@@ -75,6 +79,12 @@ function paintJobs(target, tasks) {
       .filter(Boolean)
       .join(' · ');
     content.append(title, meta);
+    if (isVideo && t.prompt) {
+      const reuse = createButton('复用提示词和参数', () => reuseVideoTask(t));
+      reuse.className = 'text reuse-job';
+      reuse.disabled = videoBusy;
+      content.append(reuse);
+    }
     item.append(content);
     if (isVideo && t.url && /^https?:\/\//i.test(t.url)) {
       item.append(
@@ -182,6 +192,7 @@ async function trackJob(t, connection, onProgress, payload = null) {
         throw Error('未知任务状态，请稍后重新查询。');
       t.status = 'running';
       t.progress = Number.isFinite(data.progress) ? Math.max(0, Math.min(100, data.progress)) : null;
+      if (t.kind === 'video') videoProgress.set(t.id, t.progress);
       if (i === 0) saveJob(t);
       onProgress(t.progress, t.progress == null ? '已提交，等待服务商返回进度…' : '正在生成');
       data = null;
@@ -193,6 +204,7 @@ async function trackJob(t, connection, onProgress, payload = null) {
     throw Error(e.message + (t.status === 'paused' ? ' 可在「生成任务」继续查询。' : ''));
   } finally {
     runningJobs.delete(t.id);
+    videoProgress.delete(t.id);
     if (t.id) saveJob(t);
   }
 }

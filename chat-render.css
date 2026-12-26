@@ -203,8 +203,51 @@ h3.md-heading {
 .progress-time {
   font-variant-numeric: tabular-nums;
 }
-.request-busy .msg.assistant:last-child .msg-body {
-  white-space: pre-wrap;
+/* A text turn keeps the same header height from the first token to completion. */
+.request-progress.text-progress {
+  color: var(--muted);
+  background: none;
+  font-size: 12px;
+  padding: 0;
+  height: 22px;
+  line-height: 22px;
+}
+.text-progress .progress-head {
+  justify-content: flex-start;
+  gap: 10px;
+  white-space: nowrap;
+}
+.text-progress .progress-head span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.text-progress .progress-time {
+  flex-shrink: 0;
+}
+.text-progress .progress-rail,
+.text-progress .progress-detail {
+  display: none;
+}
+.text-progress.failed {
+  color: var(--bad);
+}
+#composeDock,
+.chat-quick-nav,
+.messages {
+  overflow-anchor: none;
+}
+.chat-quick-nav .new-text {
+  position: relative;
+}
+.chat-quick-nav .new-text:after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  background: var(--accent);
+  height: 6px;
+  width: 6px;
+  border-radius: 50%;
 }
 @media (max-width: 780px) {
   .msg-body {

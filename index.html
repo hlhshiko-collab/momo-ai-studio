@@ -12,9 +12,9 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg?v=19" type="image/svg+xml" />
     <title>AI Studio · 创作工作台</title>
-    <link rel="stylesheet" href="./chat-render.css?v=19" />
-    <link rel="stylesheet" href="./chat-navigation.css?v=19" />
-    <link rel="stylesheet" href="./studio.css?v=19" />
+    <link rel="stylesheet" href="./chat-render.css?v=19.1" />
+    <link rel="stylesheet" href="./chat-navigation.css?v=19.1" />
+    <link rel="stylesheet" href="./studio.css?v=19.1" />
   </head>
   <body>
     <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -208,7 +208,7 @@
     <div class="session-backdrop" id="sessionBackdrop"></div>
     <aside id="sessionDrawer" aria-label="会话与资料管理">
       <div class="rail-head">
-        <span class="brand"><img src="./icon.svg?v=19" alt="" />AI Studio</span><small>v19.0</small>
+        <span class="brand"><img src="./icon.svg?v=19" alt="" />AI Studio</span><small>v19.1</small>
         <button class="plain mobile" id="sessionCloseBtn" aria-label="关闭侧栏">
           <svg class="ico" aria-hidden="true"><use href="#i-x" /></svg>
         </button>
@@ -289,7 +289,7 @@
               <div class="art" data-scene="orbit"></div>
               <span class="launch"
                 ><svg class="ico" aria-hidden="true"><use href="#i-arrow-up-right" /></svg></span
-              ><span class="caption"><b>视频创作</b><small>Wan 3.0 · 图生视频</small></span>
+              ><span class="caption"><b>视频创作</b><small>四款模型 · 图生视频</small></span>
             </button>
           </div>
           <div class="suggest" id="chatIdeas">
@@ -356,6 +356,7 @@
                 <option value="4K">4K</option>
               </select>
             </div>
+            <button type="button" class="secondary" id="advancedImage" hidden>更多参数</button>
           </div>
           <div id="sendWarning" role="alert" hidden></div>
           <div id="photoFeedback" role="status" hidden></div>
@@ -378,7 +379,7 @@
               ><input
                 id="documentFiles"
                 type="file"
-                accept=".pdf,.txt,.md,.csv,.json,.xml,.html,.log,.yaml,.yml,.js,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.css,.sql,.sh,.toml,.ini,text/*,application/pdf"
+                accept=".pdf,.txt,.md,.csv,.json,.xml,.html,.log,.yaml,.yml,.js,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.css,.sql,.sh,.toml,.ini,text/*,application/pdf,.mp4,.mp3,.wav,.m4a,.webm,video/mp4,video/webm,audio/mpeg,audio/wav,audio/mp4"
                 multiple
                 hidden
               />
@@ -401,11 +402,23 @@
       <section id="videoWorkspace" class="page" aria-label="视频创作工作区" hidden>
         <div class="page-head">
           <h1>视频创作</h1>
-          <span class="tag">Wan 3.0</span
+          <span id="activeVideoName" class="tag">Wan 3.0</span
           ><button id="videoConfig" class="plain" data-settings="video">
             <svg class="ico" aria-hidden="true"><use href="#i-settings-2" /></svg> 视频设置
           </button>
         </div>
+        <div id="videoModels" role="group" aria-label="选择视频模型"></div>
+        <details id="modelGuide">
+          <summary>怎么选视频模型？</summary>
+          <p id="modelTip"></p>
+          <ul>
+            <li><b>Wan 3.0</b>　2–30 秒，可混合参考图、音频和视频。</li>
+            <li><b>HappyWan</b>　2–45 秒，适合长分镜和大量素材。</li>
+            <li><b>MiniMax H3</b>　1–15 秒，有提示词优化，1080p 最长 10 秒。</li>
+            <li><b>Agnes 2.5</b>　4–12 秒，可选 2K 和参考视频起点。</li>
+          </ul>
+          <p>每次生成只提交当前模型。拿到任务编号后可以转到后台，再切换模型。请留意每次生成的消耗。</p>
+        </details>
         <div class="video-layout">
           <div class="panel">
             <div class="tabs" id="refModes">
@@ -424,6 +437,10 @@
                 </div>
                 <div id="videoImageFeedback" role="status" hidden></div>
                 <div id="videoImagePreview"></div>
+                <div class="subline" id="framesFromList" hidden>
+                  <span class="hint">按排列顺序使用</span
+                  ><button class="text" id="useEndpoints" type="button">用作首尾帧</button>
+                </div>
                 <div id="soundPanel">
                   <button class="secondary" id="soundPick">
                     <svg class="ico" aria-hidden="true"><use href="#i-audio-lines" /></svg> 参考音频</button
@@ -446,7 +463,8 @@
                     <div id="lastPreview"></div>
                   </div>
                 </div>
-                <div class="hint">首尾帧模式只发送选中的帧和参考视频。自由参考中的图片和音频暂存于本页。</div>
+                <button class="text" id="swapFrames" type="button">交换首尾帧</button>
+                <div id="frameHelp" class="hint"></div>
               </div>
               <div id="clipPanel">
                 <button class="secondary" id="clipPick">
@@ -458,6 +476,7 @@
                 图片最多 10 张，共 14 MB。音频最多 5 段，每段最长 15 秒。MP4 最多 5 段，合计不超过 15 秒。
               </div>
               <div id="mediaNote" class="error" role="status"></div>
+              <div id="mediaConflict" role="alert" class="error" hidden></div>
               <div class="field">
                 <div class="subline">
                   <label for="videoPrompt">视频提示词</label
@@ -467,59 +486,38 @@
                 </div>
                 <textarea id="videoPrompt" rows="4" placeholder="描述主体、动作、镜头运动和声音…"></textarea>
               </div>
+              <details class="shots" id="shotEditor">
+                <summary>分镜编排 <span id="shotSummary">按秒写镜头</span></summary>
+                <div class="hint">
+                  按顺序写每个镜头的时长与动作。生成时会把时间轴附在提示词后，实际转场由模型决定。
+                </div>
+                <div id="shotList"></div>
+                <div class="subline">
+                  <button id="addShot" type="button" class="text">＋ 添加镜头</button
+                  ><button id="resetShots" type="button" class="text" hidden>清空分镜</button>
+                </div>
+                <pre id="shotPreview" hidden></pre>
+              </details>
+              <div class="field" id="videoSwitches">
+                <label class="video-inline" id="audioToggle"
+                  ><input id="generateAudio" type="checkbox" checked />生成声音</label
+                >
+                <label class="video-inline" id="skillToggle" hidden
+                  ><input id="promptSkill" type="checkbox" checked />让 MiniMax 优化提示词</label
+                >
+              </div>
               <div class="fields">
                 <div class="field">
                   <label for="videoAspect">画面比例</label
-                  ><select id="videoAspect">
-                    <option>16:9</option>
-                    <option>9:16</option>
-                    <option>1:1</option>
-                    <option>4:3</option>
-                    <option>3:4</option>
-                    <option>21:9</option>
-                  </select>
+                  ><select id="videoAspect"></select>
                 </div>
                 <div class="field">
                   <label for="videoResolution">分辨率</label
-                  ><select id="videoResolution">
-                    <option>720p</option>
-                    <option>480p</option>
-                    <option>1080p</option>
-                  </select>
+                  ><select id="videoResolution"></select>
                 </div>
                 <div class="field">
                   <label for="videoDuration">视频时长</label
-                  ><select id="videoDuration">
-                    <option value="2">2 秒</option>
-                    <option value="3">3 秒</option>
-                    <option value="4">4 秒</option>
-                    <option value="5">5 秒</option>
-                    <option value="6">6 秒</option>
-                    <option value="7">7 秒</option>
-                    <option value="8">8 秒</option>
-                    <option value="9">9 秒</option>
-                    <option value="10" selected>10 秒</option>
-                    <option value="11">11 秒</option>
-                    <option value="12">12 秒</option>
-                    <option value="13">13 秒</option>
-                    <option value="14">14 秒</option>
-                    <option value="15">15 秒</option>
-                    <option value="16">16 秒</option>
-                    <option value="17">17 秒</option>
-                    <option value="18">18 秒</option>
-                    <option value="19">19 秒</option>
-                    <option value="20">20 秒</option>
-                    <option value="21">21 秒</option>
-                    <option value="22">22 秒</option>
-                    <option value="23">23 秒</option>
-                    <option value="24">24 秒</option>
-                    <option value="25">25 秒</option>
-                    <option value="26">26 秒</option>
-                    <option value="27">27 秒</option>
-                    <option value="28">28 秒</option>
-                    <option value="29">29 秒</option>
-                    <option value="30">30 秒</option>
-                  </select>
+                  ><select id="videoDuration"></select>
                 </div>
                 <div class="field">
                   <label for="videoSeed">随机种子（可选）</label
@@ -532,7 +530,11 @@
                 </div>
               </div>
             </fieldset>
-            <p class="hint" id="costNote"></p>
+            <div class="estimate">
+              <span id="chargeModel"></span>
+              <p class="hint" id="costNote"></p>
+              <a href="https://grsai.ai/zh/models" target="_blank" rel="noopener noreferrer">查看官方价格 ↗</a>
+            </div>
             <button class="primary" id="videoGenerateBtn">生成视频</button>
             <div id="videoStatus" aria-live="polite"></div>
           </div>
@@ -542,6 +544,7 @@
                 <h2>视频预览</h2>
                 <small id="videoTime"></small>
               </div>
+              <button type="button" id="backgroundVideo" class="secondary" hidden>转到任务列表，继续创作</button>
               <div id="videoOutput">
                 <div class="cover">
                   <div class="art" data-scene="orbit"></div>
@@ -707,6 +710,24 @@
               <svg class="ico" aria-hidden="true"><use href="#i-refresh-cw" /></svg> 获取模型列表</button
             ><button id="testBtn">测试连接</button>
           </div>
+          <div class="field wide" id="responseField" hidden>
+            <label for="responseAPI">GPT 对话接口</label
+            ><select id="responseAPI">
+              <option value="chat">Chat Completions</option>
+              <option value="responses">Responses · 试用</option>
+            </select>
+            <div class="hint">Responses 需要当前渠道支持，使用模型默认随机性。失败时可手动切回。</div>
+          </div>
+          <div class="field wide" id="contextField">
+            <label for="historyDepth">每次附带的上下文</label
+            ><select id="historyDepth">
+              <option value="100">最近 50 轮</option>
+              <option value="20">最近 10 轮</option>
+              <option value="6">最近 3 轮</option>
+              <option value="0">只发本次问题</option>
+            </select>
+            <div class="hint">仅控制发给模型的历史文字，保留本机记录。</div>
+          </div>
           <div class="field">
             <label for="temperature">随机性</label
             ><input id="temperature" type="number" min="0" max="2" step="0.1" value="0.7" />
@@ -773,6 +794,75 @@
         <button class="primary" id="applySettings">完成</button>
       </div>
     </dialog>
+    <dialog id="renderSettings" aria-labelledby="renderTitle">
+      <div class="modal-head">
+        <h2 id="renderTitle">图片参数</h2>
+        <button id="closeRender" type="button" class="text">完成</button>
+      </div>
+      <div class="settings-content fields">
+        <div class="wide">
+          <b id="renderModel"></b>
+          <p class="hint" id="renderHelp"></p>
+        </div>
+        <div class="field wide">
+          <label for="nanoAction">图片处理</label
+          ><select id="nanoAction">
+            <option value="normal">按提示词创作</option>
+            <option value="transparent">透明背景</option>
+            <option value="layers">图层拆分</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="renderQuality">画质</label
+          ><select id="renderQuality"></select>
+        </div>
+        <div class="field">
+          <label for="renderFormat">文件格式</label
+          ><select id="renderFormat"></select>
+        </div>
+        <div class="field">
+          <label for="renderBackground">背景</label
+          ><select id="renderBackground">
+            <option value="default">跟随提示词</option>
+            <option value="transparent">透明</option>
+          </select>
+        </div>
+        <div class="field wide" id="pixelControls">
+          <label class="video-inline"><input id="usePixels" type="checkbox" />自定义像素尺寸</label>
+          <div id="customSize" class="fields" hidden>
+            <div class="field">
+              <label for="pixelWidth">宽度</label
+              ><input
+                type="number"
+                inputmode="numeric"
+                min="16"
+                max="3840"
+                step="16"
+                id="pixelWidth"
+                value="1920"
+              />
+            </div>
+            <div class="field">
+              <label for="pixelHeight">高度</label
+              ><input
+                type="number"
+                inputmode="numeric"
+                min="16"
+                max="3840"
+                step="16"
+                id="pixelHeight"
+                value="1088"
+              />
+            </div>
+            <span class="hint wide"
+              >宽高都是 16 的倍数，最长边 3840，长短边比不超过 3，总像素 655,360 至 8,294,400。</span
+            >
+          </div>
+          <b id="pixelText"></b>
+        </div>
+        <div id="renderError" class="error wide" role="alert"></div>
+      </div>
+    </dialog>
     <dialog id="tasks" aria-labelledby="tasksTitle">
       <div class="modal-head">
         <h2 id="tasksTitle">生成任务</h2>
@@ -795,13 +885,14 @@
     </div>
     <div role="status" hidden id="notice"></div>
     <script src="./lightbox-zoom.js"></script>
-    <script src="./chat-navigation.js?v=19"></script>
-    <script src="./chat-render.js?v=19"></script>
-    <script src="./scenes.js?v=19"></script>
-    <script src="./core.js?v=19"></script>
-    <script src="./jobs.js?v=19"></script>
-    <script src="./video.js?v=19"></script>
-    <script src="./studio.js?v=19"></script>
-    <script src="./screen.js?v=19"></script>
+    <script src="./chat-navigation.js?v=19.1"></script>
+    <script src="./chat-render.js?v=19.1"></script>
+    <script src="./scenes.js?v=19.1"></script>
+    <script src="./models.js?v=19.1"></script>
+    <script src="./core.js?v=19.1"></script>
+    <script src="./jobs.js?v=19.1"></script>
+    <script src="./video.js?v=19.1"></script>
+    <script src="./studio.js?v=19.1"></script>
+    <script src="./screen.js?v=19.1"></script>
   </body>
 </html>

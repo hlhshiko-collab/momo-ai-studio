@@ -11,10 +11,6 @@
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let questions = [];
   let scheduled = false;
-  let following = true;
-  let pendingTarget = null;
-  let lastY = window.scrollY;
-
   function refreshQuestions() {
     questions = Array.from(messages.querySelectorAll('.msg.user'));
     const title = new Option('问题目录 · ' + questions.length, '');
@@ -28,7 +24,7 @@
       );
     });
     directory.value = '';
-    directory.hidden = !questions.length;
+    nav.hidden = directory.hidden = !questions.length;
     scheduleUpdate();
   }
 
@@ -36,14 +32,11 @@
     scheduled = false;
     const rect = messages.getBoundingClientRect();
     const height = window.innerHeight;
-    // Use the message column alone for the threshold so the bar cannot toggle itself.
-    const show = rect.height > height + 80 && questions.length > 0;
-    if (nav.hidden !== !show) nav.hidden = !show;
-    if (!show) return;
+    if (!questions.length || !rect.height) return;
     const inset = nav.offsetHeight + document.querySelector('.topbar').offsetHeight + 10;
-    const range = rect.height - height + inset + document.getElementById('composeDock').offsetHeight;
+    const range = Math.max(0, rect.height - height + inset + document.getElementById('composeDock').offsetHeight);
     const position = Math.max(0, Math.min(range, inset - messages.getBoundingClientRect().top));
-    const percent = Math.round((100 * position) / range) + '%';
+    const percent = (range ? Math.round((100 * position) / range) : 100) + '%';
     if (progress.textContent !== percent) {
       progress.textContent = percent;
       progress.setAttribute('aria-label', '阅读进度 ' + percent);
@@ -51,6 +44,7 @@
     }
     topButton.disabled = position < 2;
     latest.disabled = position >= range - 4;
+    latest.classList.toggle('new-text', !latest.disabled && document.body.classList.contains('request-busy'));
   }
 
   function scheduleUpdate() {
@@ -62,60 +56,34 @@
   function jump(target, block) {
     const instant = reduceMotion.matches || document.body.classList.contains('request-busy');
     target.scrollIntoView({ behavior: instant ? 'instant' : 'smooth', block });
-    lastY = window.scrollY;
     scheduleUpdate();
   }
   directory.addEventListener('change', () => {
     const target = questions[directory.value];
     directory.value = '';
     if (!target) return;
-    following = false;
     jump(target, 'start');
   });
   topButton.addEventListener('click', () => {
-    following = false;
     jump(messages, 'start');
   });
   latest.addEventListener('click', () => {
-    following = true;
     jump(messages, 'end');
   });
 
-  // Only pause auto-scrolling. The model continues to stream while the user reads.
-  window.addEventListener(
-    'scroll',
-    () => {
-      const y = Math.max(0, window.scrollY);
-      if (document.body.classList.contains('request-busy')) {
-        if (y < lastY - 1) following = false;
-        else if (y > lastY && messages.getBoundingClientRect().bottom <= window.innerHeight + 8) following = true;
-      }
-      lastY = y;
-      scheduleUpdate();
-    },
-    { passive: true }
-  );
+  // Sending positions the new turn once. Receiving text never scrolls, even after a manual jump.
+  window.addEventListener('scroll', scheduleUpdate, { passive: true });
   window.chatReading = {
-    begin() {
-      following = true;
-      lastY = window.scrollY;
-    },
-    follow(target) {
-      // Coalesce bursts of tokens into one layout read per frame.
-      if (!following) return;
-      if (!pendingTarget)
-        requestAnimationFrame(() => {
-          const el = pendingTarget;
-          pendingTarget = null;
-          if (!following || !el?.isConnected) return;
-          if (el.getBoundingClientRect().bottom > composer.getBoundingClientRect().top) {
-            el.closest('.msg').scrollIntoView({ block: 'end', behavior: 'instant' });
-          }
-        });
-      pendingTarget = target;
+    begin(card) {
+      card.classList.add('text-progress');
+      window.syncStudio?.();
+      refreshQuestions();
+      const question = questions.at(-1);
+      if (question && messages.getClientRects().length) {
+        question.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
     },
   };
-
   window.addEventListener('resize', scheduleUpdate, { passive: true });
   new MutationObserver(refreshQuestions).observe(messages, { childList: true });
   if ('ResizeObserver' in window) {
