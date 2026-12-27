@@ -12,9 +12,9 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg?v=19" type="image/svg+xml" />
     <title>AI Studio · 创作工作台</title>
-    <link rel="stylesheet" href="./chat-render.css?v=19.1" />
-    <link rel="stylesheet" href="./chat-navigation.css?v=19.1" />
-    <link rel="stylesheet" href="./studio.css?v=19.1" />
+    <link rel="stylesheet" href="./chat-render.css?v=19.2" />
+    <link rel="stylesheet" href="./chat-navigation.css?v=19.2" />
+    <link rel="stylesheet" href="./studio.css?v=19.2" />
   </head>
   <body>
     <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -208,7 +208,7 @@
     <div class="session-backdrop" id="sessionBackdrop"></div>
     <aside id="sessionDrawer" aria-label="会话与资料管理">
       <div class="rail-head">
-        <span class="brand"><img src="./icon.svg?v=19" alt="" />AI Studio</span><small>v19.1</small>
+        <span class="brand"><img src="./icon.svg?v=19" alt="" />AI Studio</span><small>v19.2</small>
         <button class="plain mobile" id="sessionCloseBtn" aria-label="关闭侧栏">
           <svg class="ico" aria-hidden="true"><use href="#i-x" /></svg>
         </button>
@@ -358,6 +358,12 @@
             </div>
             <button type="button" class="secondary" id="advancedImage" hidden>更多参数</button>
           </div>
+          <div id="fileProgress" role="status" hidden></div>
+          <div id="fileWarning" role="alert" hidden>
+            <span id="fileWarningText"></span>
+            <button class="text" id="ignoreFile" type="button">忽略未加入的文件</button>
+          </div>
+          <button type="button" class="text" id="fileModeHint" hidden>下次尝试生成文件 · 可能额外计费　×</button>
           <div id="sendWarning" role="alert" hidden></div>
           <div id="photoFeedback" role="status" hidden></div>
           <button type="button" class="text" id="dismissFailedPhoto" hidden>移除失败的照片，继续输入</button>
@@ -376,13 +382,7 @@
               ><input id="imageFiles" type="file" accept="image/*" multiple hidden />
               <button type="button" id="fileBtn" class="plain" aria-label="上传文件">
                 <svg class="ico" aria-hidden="true"><use href="#i-paperclip" /></svg><span>文件</span></button
-              ><input
-                id="documentFiles"
-                type="file"
-                accept=".pdf,.txt,.md,.csv,.json,.xml,.html,.log,.yaml,.yml,.js,.ts,.tsx,.jsx,.py,.java,.c,.cpp,.h,.css,.sql,.sh,.toml,.ini,text/*,application/pdf,.mp4,.mp3,.wav,.m4a,.webm,video/mp4,video/webm,audio/mpeg,audio/wav,audio/mp4"
-                multiple
-                hidden
-              />
+              ><input id="documentFiles" type="file" multiple hidden />
               <button type="button" id="chatContext" data-settings="models" aria-label="选择模型与参数">
                 <svg class="ico" aria-hidden="true"><use href="#i-sliders-horizontal" /></svg
                 ><span id="contextModel"></span
@@ -716,7 +716,17 @@
               <option value="chat">Chat Completions</option>
               <option value="responses">Responses · 试用</option>
             </select>
-            <div class="hint">Responses 需要当前渠道支持，使用模型默认随机性。失败时可手动切回。</div>
+            <div class="hint">
+              Responses 可尝试发送 PDF、旧版 Office 原件，需当前渠道支持。普通对话也可在回复下方导出文件。
+            </div>
+            <div id="directOption" hidden>
+              <label
+                ><input type="checkbox" id="directFiles" autocomplete="off" />下一条让 AI 生成文件（试用）</label
+              >
+              <div class="hint">
+                调用代码解释器，可能额外计费。Grsai 渠道还需支持文件下载。文件有时效，请收到后及时保存。
+              </div>
+            </div>
           </div>
           <div class="field wide" id="contextField">
             <label for="historyDepth">每次附带的上下文</label
@@ -863,6 +873,56 @@
         <div id="renderError" class="error wide" role="alert"></div>
       </div>
     </dialog>
+    <dialog id="filePreview" aria-labelledby="previewName">
+      <div class="modal-head">
+        <h2 id="previewName"></h2>
+        <button class="plain" data-close aria-label="关闭预览">
+          <svg class="ico" aria-hidden="true"><use href="#i-x" /></svg>
+        </button>
+      </div>
+      <div class="settings-content">
+        <div class="field">
+          <label for="fileScope">本次发送范围</label
+          ><select id="fileScope"></select>
+        </div>
+        <p class="hint" id="previewHint"></p>
+        <div id="previewSheet" role="region" aria-label="表格内容，可左右滑动" tabindex="0" hidden></div>
+        <pre id="previewText" tabindex="0"></pre>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="text" data-close>取消</button>
+        <button class="primary" type="button" id="confirmFileScope">确认内容</button>
+      </div>
+    </dialog>
+    <dialog id="exportDialog" aria-labelledby="exportTitle">
+      <div class="modal-head">
+        <h2 id="exportTitle">导出这条回复</h2>
+        <button class="plain" data-close aria-label="关闭导出">
+          <svg class="ico" aria-hidden="true"><use href="#i-x" /></svg>
+        </button>
+      </div>
+      <div class="settings-content">
+        <div class="field">
+          <label for="exportName">文件名</label><input id="exportName" maxlength="72" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="exportType">格式</label>
+          <select id="exportType">
+            <option value="docx">Word 文档 (.docx)</option>
+            <option value="xlsx" id="excelOption">Excel 工作簿 (.xlsx)</option>
+            <option value="pptx">PowerPoint 文字提纲 (.pptx)</option>
+            <option value="txt">纯文本 (.txt)</option>
+            <option value="md">Markdown 原文 (.md)</option>
+          </select>
+        </div>
+        <p class="hint" id="exportHint"></p>
+        <p id="exportError" role="alert" class="error"></p>
+      </div>
+      <div class="modal-foot">
+        <span class="hint">在本机生成，不调用模型</span>
+        <button type="button" class="primary" id="exportDownload">下载</button>
+      </div>
+    </dialog>
     <dialog id="tasks" aria-labelledby="tasksTitle">
       <div class="modal-head">
         <h2 id="tasksTitle">生成任务</h2>
@@ -885,14 +945,17 @@
     </div>
     <div role="status" hidden id="notice"></div>
     <script src="./lightbox-zoom.js"></script>
-    <script src="./chat-navigation.js?v=19.1"></script>
-    <script src="./chat-render.js?v=19.1"></script>
-    <script src="./scenes.js?v=19.1"></script>
-    <script src="./models.js?v=19.1"></script>
-    <script src="./core.js?v=19.1"></script>
-    <script src="./jobs.js?v=19.1"></script>
-    <script src="./video.js?v=19.1"></script>
-    <script src="./studio.js?v=19.1"></script>
-    <script src="./screen.js?v=19.1"></script>
+    <script src="./chat-navigation.js?v=19.2"></script>
+    <script src="./chat-render.js?v=19.2"></script>
+    <script src="./scenes.js?v=19.2"></script>
+    <script src="./models.js?v=19.2"></script>
+    <script src="./office.js?v=19.2"></script>
+    <script src="./attachments.js?v=19.2"></script>
+    <script src="./core.js?v=19.2"></script>
+    <script src="./file-actions.js?v=19.2"></script>
+    <script src="./jobs.js?v=19.2"></script>
+    <script src="./video.js?v=19.2"></script>
+    <script src="./studio.js?v=19.2"></script>
+    <script src="./screen.js?v=19.2"></script>
   </body>
 </html>

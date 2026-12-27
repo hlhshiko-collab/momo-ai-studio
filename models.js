@@ -169,6 +169,7 @@ function syncCreator() {
   const image = grsai && mode === 'images',
     spec = imageSpec(model, $('aspectRatio').value);
   $('responseField').hidden = !(grsai && mode === 'chat' && /^gpt-(?!image)/i.test(model));
+  refreshFileOptions();
   $('contextField').hidden = imageMode();
   $('advancedImage').hidden = !image || !(spec.nano3 || spec.gpt);
   $('imageBar').classList.toggle('has-tools', !$('advancedImage').hidden);
@@ -298,9 +299,11 @@ function asResponsesInput(outgoing, model) {
       role,
       content: Array.isArray(content)
         ? content.map((p) =>
-            p.type === 'image_url'
-              ? { type: 'input_image', image_url: p.image_url.url }
-              : { type: 'input_text', text: p.text }
+            p.type === 'input_file'
+              ? p
+              : p.type === 'image_url'
+                ? { type: 'input_image', image_url: p.image_url.url }
+                : { type: 'input_text', text: p.text }
           )
         : content,
     }));

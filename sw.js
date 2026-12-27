@@ -1,22 +1,25 @@
-const CACHE = 'momo-ai-studio-v19.1.0';
+const CACHE = 'momo-ai-studio-v19.2.0';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg?v=19',
-  './chat-render.css?v=19.1',
-  './chat-navigation.css?v=19.1',
-  './studio.css?v=19.1',
+  './chat-render.css?v=19.2',
+  './chat-navigation.css?v=19.2',
+  './studio.css?v=19.2',
   './lightbox-zoom.js',
-  './chat-navigation.js?v=19.1',
-  './chat-render.js?v=19.1',
-  './scenes.js?v=19.1',
-  './models.js?v=19.1',
-  './core.js?v=19.1',
-  './jobs.js?v=19.1',
-  './video.js?v=19.1',
-  './studio.js?v=19.1',
-  './screen.js?v=19.1',
+  './chat-navigation.js?v=19.2',
+  './chat-render.js?v=19.2',
+  './scenes.js?v=19.2',
+  './models.js?v=19.2',
+  './office.js?v=19.2',
+  './attachments.js?v=19.2',
+  './core.js?v=19.2',
+  './file-actions.js?v=19.2',
+  './jobs.js?v=19.2',
+  './video.js?v=19.2',
+  './studio.js?v=19.2',
+  './screen.js?v=19.2',
 ];
 const INDEX_CACHE_KEY = new URL('./index.html', self.registration.scope).toString();
 

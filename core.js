@@ -1336,9 +1336,9 @@ function addMessage(role, content = '', meta = {}) {
     const toVideo = document.createElement('button');
     toVideo.type = 'button';
     toVideo.className = 'msg-copy video-text';
-    toVideo.textContent = '转为视频提示词';
+    toVideo.textContent = '用于视频';
     toVideo.dataset.action = 'to-video';
-    actions.append(copyBtn, toVideo);
+    actions.append(copyBtn, tableButton('导出文件', 'export-files'), toVideo);
     el.append(actions);
   }
   $('messages').append(el);
@@ -1352,12 +1352,16 @@ function addMessage(role, content = '', meta = {}) {
   return body;
 }
 async function errorMessage(res) {
+  if (res.status === 413) return '渠道拒收了过大的请求（413），请缩小附件或分批发送。';
+  if (res.status === 415) return '该渠道不接受这种文件格式（415），请另存为新版 Office 或纯文本。';
   let raw = '';
   try {
     raw = await res.text();
   } catch {}
   try {
     const j = JSON.parse(raw);
+    if (/context_length_exceeded|maximum context length|too many input tokens/i.test(raw))
+      return '内容超过模型上下文长度，请选择部分文件内容或减少携带的历史轮数。';
     return `HTTP ${res.status}：${j?.error?.message || j?.message || raw.slice(0, 600) || res.statusText}`;
   } catch {}
   return `HTTP ${res.status} ${res.statusText}${raw ? '：' + raw.slice(0, 600) : ''}`;
@@ -1428,7 +1432,7 @@ function refreshModeGuidance() {
     image = mode === 'images',
     gpt = /gpt[-_]?image/i.test(selectedModel());
   const generating = imageMode();
-  $('fileBtn').hidden = image;
+  $('fileBtn').hidden = generating;
   $('attachBtn').title = generating ? '上传参考图' : '上传图片识别';
   $('attachBtn').setAttribute('aria-label', $('attachBtn').title);
   $('attachBtn').querySelector('span').textContent = generating ? '参考图' : '图片';
@@ -1437,7 +1441,7 @@ function refreshModeGuidance() {
   for (const id of ['imageSize', 'aspectRatio']) $(id).parentElement.hidden = fixed;
   $('modeHint').textContent = grsai
     ? {
-        chat: '看图请选择支持视觉的模型。支持文本和代码文件。',
+        chat: '看图请选择支持视觉的模型。支持 Word、Excel、PPT、文本和代码提问。',
         v1beta:
           'Gemini 文字模型可分析图片、PDF 和短音视频，需渠道支持。带 image 的原生图像模型使用图像输出，须渠道支持。',
         images: gpt
@@ -1452,10 +1456,10 @@ function refreshModeGuidance() {
       ? '输出 1024 × 1024 · 请手动保存图片'
       : '最多 4 张参考图 · 请手动保存图片'
     : isGeminiChat()
-      ? '支持图片、PDF、音视频与文本文件'
-      : '支持识图和文件提问';
+      ? '支持 Office、图片、PDF、音视频与文本'
+      : '支持 Word、Excel、PPT、文本和识图';
   syncCreator();
-  if (!photoPrompt())
+  if (!photoPrompt() && !state.pendingFiles.length)
     $('prompt').placeholder = generating ? '描述画面，或上传原图并说明修改要求…' : '输入问题，或添加图片和文件…';
   window.syncStudio?.();
 }
@@ -1708,7 +1712,7 @@ function photoPrompt() {
   return state.pendingImages.length === 1 ? '请描述并分析这张图片。' : '请逐张描述并分析这些图片。';
 }
 function updatePhotoPrompt() {
-  const defaultPrompt = photoPrompt();
+  const defaultPrompt = photoPrompt() || (state.pendingFiles.length ? '输入问题，直接发送可总结文件…' : '');
   $('prompt').placeholder =
     defaultPrompt || (imageMode() ? '描述画面，或上传原图并说明修改要求…' : '输入问题，或添加图片和文件…');
   const label = $('attachPreview').querySelector('.photo-count');
@@ -1881,6 +1885,7 @@ function fileExt(name) {
 }
 function renderPendingImages() {
   const box = $('attachPreview');
+  attachmentAlert(fileNotices.get(activeSessionId) || '');
   box.replaceChildren();
   if (state.pendingImages.length) $('dismissFailedPhoto').hidden = true;
   if (state.pendingImages.length) {
@@ -1913,27 +1918,46 @@ function renderPendingImages() {
   if (state.pendingFiles.length) {
     const label = document.createElement('div');
     label.className = 'attach-caption';
-    label.textContent = '本次提问附带的文件（' + state.pendingFiles.length + '/4）';
+    label.textContent = '本次文件 · ' + state.pendingFiles.length + '/' + AttachmentLimits.count;
+    const summary = document.createElement('div');
+    summary.id = 'fileSummary';
+    label.append(summary);
     box.append(label);
+    attachmentSummary();
     state.pendingFiles.forEach((item, index) => {
       const chip = document.createElement('div');
       chip.className = 'file-chip';
       const ico = document.createElement('span');
       ico.className = 'file-chip-icon';
-      ico.textContent = item.kind === 'pdf' ? '📕' : '📄';
-      const name = document.createElement('span');
+      const canRead = item.kind === 'text';
+      ico.textContent = canRead ? (item.format?.slice(0, 5) || 'TXT').toUpperCase() : '原件';
+      const name = document.createElement(canRead ? 'button' : 'span');
       name.className = 'file-chip-name';
       name.textContent = item.name;
       name.title = item.name;
+      if (canRead) {
+        name.type = 'button';
+        name.classList.add('file-open');
+        name.setAttribute('aria-label', '预览 ' + item.name);
+        name.onclick = () => previewAttachment(item);
+      }
       const size = document.createElement('span');
       size.className = 'file-chip-size';
-      size.textContent = formatFileSize(item.size);
+      size.textContent = !canRead
+        ? formatFileSize(item.size)
+        : !item.text
+          ? '待选段'
+          : item.choice !== 'all'
+            ? '已选段'
+            : formatFileSize(item.size);
+      size.classList.toggle('error', canRead && !item.text);
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.textContent = '×';
       remove.setAttribute('aria-label', '移除文件');
       remove.onclick = () => {
         state.pendingFiles.splice(index, 1);
+        $('sendWarning').hidden = true;
         renderPendingImages();
       };
       chip.append(ico, name, size, remove);
@@ -1942,100 +1966,25 @@ function renderPendingImages() {
   }
 }
 function clearPendingFiles() {
+  attachmentAlert();
   state.pendingFiles = [];
   renderPendingImages();
 }
 $('fileBtn').addEventListener('click', () => $('documentFiles').click());
-$('documentFiles').addEventListener('change', async () => {
-  const files = Array.from($('documentFiles').files || []);
-  $('documentFiles').value = '';
-  if (requestInProgress || readingPhotos || !files.length) return;
-  readingPhotos = true;
-  const target = activeSessionId;
-  $('sendBtn').disabled = $('attachBtn').disabled = $('fileBtn').disabled = true;
-  try {
-    let added = 0,
-      totalBytes = state.pendingFiles.reduce((sum, item) => sum + item.size, 0);
-    for (const file of files) {
-      if (state.pendingFiles.length >= 4) {
-        status('最多添加 4 个文件');
-        break;
-      }
-      if (file.size > 10 * 1024 * 1024) {
-        status('单个文件不能超过 10MB：' + file.name);
-        continue;
-      }
-      if (totalBytes + file.size > 14 * 1024 * 1024) {
-        status('附件总大小不能超过 14MB，已跳过：' + file.name);
-        continue;
-      }
-      const ext = fileExt(file.name);
-      const mediaMime = {
-        mp4: 'video/mp4',
-        webm: 'video/webm',
-        mp3: 'audio/mpeg',
-        wav: 'audio/wav',
-        m4a: 'audio/mp4',
-      }[ext.toLowerCase()];
-      if (file.type === 'application/pdf' || ext === 'pdf' || typeof mediaMime === 'string') {
-        try {
-          const dataUrl = await fileToDataUrl(file);
-          if (target !== activeSessionId) return;
-          state.pendingFiles.push({
-            kind: mediaMime ? 'media' : 'pdf',
-            name: file.name,
-            mimeType: mediaMime || 'application/pdf',
-            dataUrl,
-            base64: dataUrl.split(',')[1] || '',
-            size: file.size,
-          });
-          totalBytes += file.size;
-          added++;
-        } catch (e) {
-          status('读取附件失败：' + e.message);
-        }
-      } else if (file.type.startsWith('text/') || TEXT_FILE_EXTS.has(ext)) {
-        if (file.size > 1024 * 1024) {
-          status('文本文件建议不超过 1MB：' + file.name);
-          continue;
-        }
-        try {
-          const content = await file.text();
-          if (target !== activeSessionId) return;
-          state.pendingFiles.push({ kind: 'text', name: file.name, text: content, size: file.size });
-          totalBytes += file.size;
-          added++;
-        } catch (e) {
-          status('读取文本文件失败：' + e.message);
-        }
-      } else {
-        status(
-          '暂不支持该文件类型：' +
-            file.name +
-            '。请使用 MP4、WebM、MP3、M4A、WAV、PDF、TXT、MD、CSV、JSON 或文本/代码文件。'
-        );
-      }
-    }
-    renderPendingImages();
-    if (added) {
-      if (providerId() === 'grsai' || $('apiMode').value === 'chat') {
-        if (
-          $('apiMode').value === 'chat' &&
-          state.pendingFiles.some((f) => f.kind === 'pdf' || f.kind === 'media')
-        ) {
-          $('apiMode').value = 'v1beta';
-          $('apiMode').dispatchEvent(new Event('change', { bubbles: true }));
-          status('已切换至 Gemini 原生，请确认模型后发送附件。');
-        } else status('文件已添加，请确认当前对话模型后发送。');
-      } else if (!['v1beta', 'v1'].includes($('apiMode').value)) {
-        $('apiMode').value = 'v1beta';
-        $('apiMode').dispatchEvent(new Event('change', { bubbles: true }));
-      } else status('已添加文件。输入问题后发送，AI 会读取文件内容。');
-    }
-  } finally {
-    readingPhotos = false;
-    $('sendBtn').disabled = $('attachBtn').disabled = $('fileBtn').disabled = requestInProgress;
-  }
+$('documentFiles').addEventListener('change', pickDocuments);
+$('ignoreFile').onclick = () => {
+  attachmentAlert();
+  $('sendWarning').hidden = true;
+};
+$('responseAPI').addEventListener('change', refreshFileOptions);
+$('directFiles').addEventListener('change', refreshFileOptions);
+$('fileModeHint').onclick = () => {
+  $('directFiles').checked = false;
+  refreshFileOptions();
+};
+$('apiKey').addEventListener('input', () => {
+  $('directFiles').checked = false;
+  refreshFileOptions();
 });
 function downloadImage(src) {
   const mime = (src.match(/^data:([^;,]+)/) || [])[1] || 'image/png';
@@ -2643,7 +2592,14 @@ $('chatForm').addEventListener('submit', async (e) => {
     sendWarning('照片未添加成功，请重选或移除失败的照片。');
     return;
   }
-  const text = $('prompt').value.trim() || photoPrompt(),
+  if (fileNotices.has(activeSessionId)) {
+    sendWarning('有文件未成功添加，请重新选择，或点「忽略未加入的文件」。');
+    return;
+  }
+  const text =
+      $('prompt').value.trim() ||
+      photoPrompt() ||
+      (state.pendingFiles.length ? '请阅读所附文件，概括主要内容并指出重点。' : ''),
     model = selectedModel();
   if (!text) {
     sendWarning(state.pendingImages.length ? '请输入对图片的具体要求。' : '请先输入消息或选择照片。');
@@ -2706,17 +2662,9 @@ $('chatForm').addEventListener('submit', async (e) => {
     sendWarning('请切换到 Momo Gemini 原生模式修改图片。');
     return;
   }
-  if (pendingFiles.length && grsai && mode === 'v1beta' && nativeImageModel(model)) {
-    sendWarning('文件提问请选择 Gemini 文字模型，当前模型用于生成图片。');
-    return;
-  }
-  if (pendingFiles.some((f) => f.kind === 'media') && !isGeminiChat()) {
-    sendWarning('短音视频分析需要选择 Gemini 原生文字模型。');
-    return;
-  }
-  const textFiles = mode === 'chat' && pendingFiles.every((f) => f.kind === 'text');
-  if (pendingFiles.length && !textFiles && !['v1beta', 'v1'].includes(mode)) {
-    sendWarning('请切换到 Gemini 原生模式分析附件，或先移除文件。');
+  const issue = attachmentProblem(pendingFiles);
+  if (issue) {
+    sendWarning(issue);
     return;
   }
   const fileNote = pendingFiles.length ? '（附件：' + pendingFiles.map((f) => f.name).join('、') + '）' : '';
@@ -2784,22 +2732,39 @@ $('chatForm').addEventListener('submit', async (e) => {
     }
     return;
   }
-  const responses = grsai && !$('responseField').hidden && $('responseAPI').value === 'responses';
+  refreshFileOptions();
+  const responses = useResponses();
+  const direct = responses && $('directFiles').checked;
+  const filesOut = new Map(),
+    submittedNode = responses ? grsaiOrigin() : '';
+  $('directFiles').checked = false;
+  refreshFileOptions();
   endpoint = base() + (responses ? '/responses' : '/chat/completions');
   setRequestBusy(true);
   const outgoing = [];
   const system = $('systemPrompt').value.trim();
   if (system) outgoing.push({ role: 'system', content: system });
   const inputText =
-    text + pendingFiles.map((f) => '\n\n【附件文件：' + f.name + '】\n' + f.text + '\n【文件结束】').join('');
+    text +
+    pendingFiles
+      .filter((f) => f.kind === 'text')
+      .map((f) => '\n\n【附件文件：' + f.name + '】\n' + f.text + '\n【文件结束】')
+      .join('');
   const historyUserText =
     text + fileNote + (referenceImages.length ? '（附图 ' + referenceImages.length + ' 张）' : '');
-  const userContent = referenceImages.length
-    ? [
-        { type: 'text', text: inputText },
-        ...referenceImages.map((img) => ({ type: 'image_url', image_url: { url: img.dataUrl } })),
-      ]
-    : inputText;
+  const rawFiles = pendingFiles.filter((f) => f.kind === 'pdf' || f.kind === 'legacy');
+  const userContent =
+    referenceImages.length || rawFiles.length
+      ? [
+          { type: 'text', text: inputText },
+          ...referenceImages.map((img) => ({ type: 'image_url', image_url: { url: img.dataUrl } })),
+          ...rawFiles.map((file) => ({
+            type: 'input_file',
+            filename: file.name,
+            file_data: 'data:' + file.mimeType + ';base64,' + file.base64,
+          })),
+        ]
+      : inputText;
   outgoing.push(...chatContextItems(), { role: 'user', content: userContent });
   addMessage('user', historyUserText);
   $('prompt').value = '';
@@ -2812,6 +2777,16 @@ $('chatForm').addEventListener('submit', async (e) => {
   try {
     const payload = responses ? asResponsesInput(outgoing, model) : { model, messages: outgoing, stream: true };
     const temp = Number($('temperature').value);
+    if (direct) {
+      payload.tools = [{ type: 'code_interpreter', container: { type: 'auto' } }];
+      payload.tool_choice = 'required';
+      payload.instructions = [
+        payload.instructions,
+        '使用代码解释器生成用户要求的实际文件并附上下载链接，同时在回复中提供主要内容供本地导出。',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
     if (!responses && Number.isFinite(temp) && temp >= 0 && temp <= 2) payload.temperature = temp;
     const max = Number($('maxTokens').value);
     if ($('maxTokens').value.trim() && Number.isInteger(max) && max > 0)
@@ -2842,12 +2817,14 @@ $('chatForm').addEventListener('submit', async (e) => {
     if (contentType.includes('application/json')) {
       const data = await res.json();
       if (data?.error) throw new Error(data.error.message || JSON.stringify(data.error));
+      if (responses) collectFileRefs(filesOut, data);
       appendDelta(responses ? responseText(data) : data?.choices?.[0]?.message?.content);
     } else {
       if (!res.body) throw new Error('浏览器未提供流式响应读取能力。');
       await readEvents(res, (chunk) => {
         if (chunk.error) throw Error(chunk.error.message || String(chunk.error));
         if (responses) {
+          collectFileRefs(filesOut, chunk);
           if (['response.output_text.delta', 'response.refusal.delta'].includes(chunk.type))
             appendDelta(chunk.delta);
           else if (chunk.type === 'response.completed' && !answer) appendDelta(responseText(chunk.response));
@@ -2856,11 +2833,14 @@ $('chatForm').addEventListener('submit', async (e) => {
         } else appendDelta(chunk?.choices?.[0]?.delta?.content);
       });
     }
+    if (!answer && filesOut.size) answer = '已收到文件，请及时下载。';
+    if (!answer && direct) throw Error('渠道没有返回可下载文件。可取消文件生成，正常提问后选「导出文件」。');
     if (!answer)
       throw new Error(
         '请求已发出但没有收到文本。若错误为 503 No available channel，通常需要服务商检查模型渠道/分组；网页无法自行修复服务端渠道。'
       );
     finishMarkdown(answerEl, answer);
+    if (direct || filesOut.size) showReturnedFiles(answerEl, filesOut, submittedNode);
     state.messages.push({ role: 'user', content: historyUserText }, { role: 'assistant', content: answer });
     saveHistory();
     if (referenceImages.length) clearPendingImages();
@@ -2868,7 +2848,12 @@ $('chatForm').addEventListener('submit', async (e) => {
     finishProgress(tracker, true, '已接收完整回复，共 ' + answer.length.toLocaleString() + ' 个字符。');
     status('回答完成。当前模型：' + model);
   } catch (err) {
-    interruptMarkdown(answerEl, '调用失败：' + explainApiError(err.message));
+    interruptMarkdown(
+      answerEl,
+      '调用失败：' +
+        explainApiError(err.message) +
+        (direct ? '\n本次尝试使用代码解释器，渠道可能不支持。未自动重试。可改用普通对话后导出文件。' : '')
+    );
     finishProgress(tracker, false, explainApiError(err.message));
     status('调用失败：' + explainApiError(err.message));
   } finally {
@@ -2884,6 +2869,9 @@ $('clearBtn').onclick = () => {
   state.messages = [];
   sessionDomCache.delete(activeSessionId);
   drafts.delete(activeSessionId);
+  fileNotices.delete(activeSessionId);
+  $('directFiles').checked = false;
+  refreshFileOptions();
   loadDraft();
   $('messages').replaceChildren();
   const w = document.createElement('div');

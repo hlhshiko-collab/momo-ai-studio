@@ -54,7 +54,145 @@ function appendInlineMarkdown(parent, text) {
       parent.append(node || document.createTextNode(part));
     });
 }
-function renderAssistantMarkdown(body, source) {
+// Pipes are separators only when a header is followed by a matching divider.
+// Leave prose, escaped pipes, inline code and fenced examples intact.
+function tableCells(line) {
+  if (!line || !/[|｜]/.test(line)) return null;
+  const input = line.trim(),
+    parts = [];
+  let value = '',
+    delimiter = false,
+    trailing = false;
+  const tick = String.fromCharCode(96);
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    trailing = false;
+    if (ch === '\\' && /[\\|｜]/.test(input[i + 1] || '')) {
+      value += input[++i];
+    } else if (ch === tick) {
+      const end = input.indexOf(tick, i + 1);
+      if (end >= 0) {
+        value += input.slice(i, end + 1);
+        i = end;
+      } else value += ch;
+    } else if (ch === '|' || ch === '｜') {
+      if (i !== 0) parts.push(value.trim());
+      value = '';
+      trailing = true;
+      delimiter = true;
+    } else value += ch;
+  }
+  if (!trailing) parts.push(value.trim());
+  return delimiter && parts.length ? parts : null;
+}
+function tableHeader(lines, index) {
+  if (!lines[index + 1] || !/^\s*[|｜:：\-—–]/.test(lines[index + 1])) return null;
+  const rule = tableCells(lines[index + 1]);
+  if (!rule?.every((col) => /^[:：]?[-—–]{1,}[:：]?$/.test(col))) return null;
+  const names = tableCells(lines[index]);
+  if (!names || names.length !== rule.length || !names.some(Boolean) || names.length > 128) return null;
+  return {
+    names,
+    align: rule.map((col) => (/[:：]$/.test(col) ? (/^[:：]/.test(col) ? 'center' : 'right') : 'left')),
+  };
+}
+function tableButton(label, action) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label;
+  b.dataset.action = action;
+  b.dataset.defaultText = label;
+  b.className = 'msg-copy';
+  return b;
+}
+function renderGrid(body, lines, index, header, previous) {
+  const group = document.createElement('section'),
+    tools = document.createElement('div'),
+    view = document.createElement('div'),
+    grid = document.createElement('table');
+  group.className = 'md-grid';
+  tools.className = 'table-tools';
+  view.className = 'table-wrap';
+  const toggle = tableButton('卡片阅读', 'flip-grid');
+  toggle.setAttribute('aria-pressed', 'false');
+  tools.append(toggle, tableButton('复制表格', 'copy-grid'), tableButton('存为 Excel', 'save-grid'));
+  grid.className = 'reply-table';
+  grid.setAttribute('aria-label', '回复中的表格');
+  view.tabIndex = 0;
+  view.setAttribute('aria-label', '数据表格，宽表可左右滑动');
+  view.setAttribute('role', 'region');
+  const { names, align } = header;
+  if (names.length > 3) grid.style.minWidth = names.length * 112 + 'px';
+  const head = grid.createTHead(),
+    data = grid.createTBody();
+  function appendRow(values, isHead) {
+    const row = (isHead ? head : data).insertRow();
+    for (let i = 0; i < names.length; i++) {
+      const cell = document.createElement(isHead ? 'th' : 'td');
+      if (isHead) cell.scope = 'col';
+      else cell.dataset.heading = head.rows[0].cells[i].textContent.slice(0, 150) || '第 ' + (i + 1) + ' 列';
+      cell.style.textAlign = align[i];
+      const content = document.createElement('span');
+      (values[i] || '').split(/<br\s*\/?>/gi).forEach((s, j) => {
+        if (j) content.append(document.createElement('br'));
+        appendInlineMarkdown(content, s);
+      });
+      cell.append(content);
+      row.append(cell);
+    }
+  }
+  appendRow(names, true);
+  index += 2;
+  // During streaming, skip completed rows even in a long table with no blank lines.
+  // The last line can turn into the next header as its divider arrives.
+  const start = index;
+  const old = previous?.classList.contains('md-grid') ? previous.querySelector('table') : null;
+  if (old && head.isEqualNode(old.tHead)) {
+    const prior = previous._tableLines || [];
+    while (index - start < prior.length && lines[index] === prior[index - start] && !tableHeader(lines, index))
+      index++;
+  }
+  group._retained = index - start;
+  while (index < lines.length) {
+    const cells = tableCells(lines[index]);
+    if (!cells || cells.length > names.length || tableHeader(lines, index)) break;
+    appendRow(cells, false);
+    index++;
+  }
+  group._tableLines = lines.slice(start, index);
+  view.append(grid);
+  group.append(tools, view);
+  body.append(group);
+  return index;
+}
+// During a streamed table, preserve the current reading mode, scroll and completed rows.
+function updateGrid(current, replacement) {
+  const source = replacement.querySelector('table'),
+    target = current.querySelector('table');
+  if (!source.tHead.isEqualNode(target.tHead)) return false;
+  const before = target.tBodies[0],
+    after = source.tBodies[0];
+  const length = replacement._retained + after.rows.length;
+  current._tableLines = replacement._tableLines;
+  for (const [offset, row] of Array.from(after.rows).entries()) {
+    const i = replacement._retained + offset;
+    if (i >= before.rows.length) before.append(row);
+    else if (!row.isEqualNode(before.rows[i])) before.rows[i].replaceWith(row);
+  }
+  while (before.rows.length > length) before.deleteRow(-1);
+  return true;
+}
+function tableRows(table) {
+  return Array.from(table.rows, (row) =>
+    Array.from(row.cells, (cell) => {
+      const clone = cell.cloneNode(true);
+      clone.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+      clone.querySelectorAll('img').forEach((img) => img.replaceWith(img.alt));
+      return clone.textContent;
+    })
+  );
+}
+function renderAssistantMarkdown(body, source, previous = []) {
   const raw = String(source ?? '');
   body._rawContent = raw;
   body.dataset.rawContent = raw;
@@ -76,6 +214,11 @@ function renderAssistantMarkdown(body, source) {
     const line = lines[i];
     if (!line.trim()) {
       i++;
+      continue;
+    }
+    const header = tableHeader(lines, i);
+    if (header && !fencePattern.test(line)) {
+      i = renderGrid(body, lines, i, header, previous[body.childElementCount]);
       continue;
     }
     const fence = fencePattern.exec(line);
@@ -165,7 +308,7 @@ function renderAssistantMarkdown(body, source) {
       continue;
     }
     const paragraph = [];
-    while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) {
+    while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i]) && !tableHeader(lines, i)) {
       paragraph.push(lines[i]);
       i++;
     }
@@ -215,13 +358,17 @@ function paintStream(body, state, done = false) {
   }
   const prefix = document.createElement('div'),
     live = document.createElement('div');
-  if (boundary) renderAssistantMarkdown(prefix, tail.slice(0, boundary));
-  renderAssistantMarkdown(live, tail.slice(boundary));
+  const previous = [];
+  for (let el = state.first; el; el = el.nextElementSibling) previous.push(el);
+  if (boundary) renderAssistantMarkdown(prefix, tail.slice(0, boundary), previous);
+  renderAssistantMarkdown(live, tail.slice(boundary), previous.slice(prefix.childElementCount));
   let cursor = state.first;
   function reconcile(node) {
     const next = cursor?.nextSibling;
     if (!cursor) body.append(node);
-    else if (!cursor.isEqualNode(node)) {
+    else if (cursor.classList.contains('md-grid') && node.classList.contains('md-grid')) {
+      if (!updateGrid(cursor, node)) cursor.replaceWith(node);
+    } else if (!cursor.isEqualNode(node)) {
       if (
         cursor.classList.contains('md-block') &&
         node.classList.contains('md-block') &&
