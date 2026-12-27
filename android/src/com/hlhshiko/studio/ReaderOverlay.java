@@ -1,0 +1,248 @@
+package com.hlhshiko.studio;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.Point;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.text.TextUtils;
+import android.view.*;
+import android.widget.*;
+
+/** One bounded window. No full-screen touch layer, no keyboard focus or synthetic input. */
+final class ReaderOverlay {
+    interface Actions {
+        void capture();
+        void stop();
+        void cancel();
+    }
+    private static final int GREEN=0xff096954, INK=0xff152e28, MINT=0xffe5f5ee, GRAY=0xff557068;
+    private final Context ctx;
+    private final Actions actions;
+    private final WindowManager windows;
+    private final WindowManager.LayoutParams params;
+    private final FrameLayout root;
+    private final LinearLayout card;
+    private final ImageButton bubble;
+    private final TextView heading, text, copy, read;
+    private final ScrollView scroll;
+    private final int slop;
+    private boolean attached, expanded, busy, right=true, hidden;
+    private int w,h;
+    private float anchor=.51f;
+    private String answer="";
+    private final String help;
+
+    ReaderOverlay(Context context,VisionCall.Config config,Actions actions){
+        this.ctx=context;
+        this.actions=actions;
+        windows=ctx.getSystemService(WindowManager.class);
+        slop=ViewConfiguration.get(ctx).getScaledTouchSlop();
+        params=new WindowManager.LayoutParams(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|
+                WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
+        params.gravity=Gravity.TOP|Gravity.LEFT;
+        params.setTitle("AI Studio · 悬浮识屏");
+        root=new FrameLayout(ctx);
+        root.setElevation(dp(6));
+        root.setFilterTouchesWhenObscured(true);
+        bubble=new ImageButton(ctx);
+        bubble.setImageResource(R.drawable.reader);
+        bubble.setScaleType(ImageView.ScaleType.CENTER);
+        bubble.setPadding(0,0,0,0);
+        bubble.setBackground(rounded(GREEN,27));
+        bubble.setContentDescription("点按读取当前屏幕，长按查看回答或结束");
+        bubble.setOnClickListener(v->{if(busy)expand(true);else actions.capture();});
+        bubble.setOnLongClickListener(v->{expand(true);return true;});
+        drag(bubble,true);
+        root.addView(bubble, new FrameLayout.LayoutParams(-1,-1));
+
+        card=new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(rounded(Color.WHITE,21));
+        card.setPadding(dp(14),dp(5),dp(14),dp(12));
+        root.addView(card,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout top=new LinearLayout(ctx);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        heading=label("悬浮识屏",16,GREEN,true);
+        heading.setSingleLine();
+        heading.setEllipsize(TextUtils.TruncateAt.END);
+        top.addView(heading,new LinearLayout.LayoutParams(0,-1,1));
+        drag(heading,false);
+        top.addView(button("收起",GREEN,Color.WHITE,()->expand(false)),dp(62),-1);
+        card.addView(top,-1,dp(44));
+        TextView source=label(config.provider+"  ·  "+config.model,12,GRAY,false);
+        source.setSingleLine();
+        source.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(source,-1,dp(23));
+        scroll=new ScrollView(ctx);
+        scroll.setVerticalScrollBarEnabled(true);
+        scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        text=label("",15,INK,false);
+        text.setLineSpacing(dp(4),1f);
+        text.setPadding(0,dp(7),0,dp(9));
+        scroll.addView(text,new ScrollView.LayoutParams(-1,-2));
+        card.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        LinearLayout bottom=new LinearLayout(ctx);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        TextView stop=button("结束",0xff994839,0xfffff1ed,actions::stop);
+        stop.setContentDescription("结束识屏和屏幕共享");
+        bottom.addView(stop,new LinearLayout.LayoutParams(0,-1,1));
+        copy=button("复制",GREEN,MINT,this::copy);
+        LinearLayout.LayoutParams mid=new LinearLayout.LayoutParams(0,-1,1);
+        mid.setMargins(dp(7),0,dp(7),0);
+        bottom.addView(copy,mid);
+        read=button("读取画面",Color.WHITE,GREEN,()->{if(busy)actions.cancel();else actions.capture();});
+        bottom.addView(read,new LinearLayout.LayoutParams(0,-1,1.5f));
+        card.addView(bottom,-1,dp(44));
+        help="本次问题\n"+config.question+"\n\n点一次悬浮球会把一张画面和问题发给上方服务商。请避开密码、支付和私人消息。";
+        text.setText(help);
+        copy.setEnabled(false);
+        copy.setAlpha(.5f);
+        layout();
+        hide(true);
+        windows.addView(root,params);
+        attached=true;
+    }
+    private int dp(int v){return Math.round(v*ctx.getResources().getDisplayMetrics().density);}
+    private GradientDrawable rounded(int color,int radius){
+        GradientDrawable bg=new GradientDrawable();
+        bg.setCornerRadius(dp(radius));bg.setColor(color);return bg;
+    }
+    private TextView label(String value,int size,int color,boolean bold){
+        TextView t=new TextView(ctx);
+        t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setGravity(Gravity.CENTER_VERTICAL);
+        if(bold)t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+    private TextView button(String name,int color,int background,Runnable click){
+        TextView b=label(name,14,color,true);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(rounded(background,13));
+        b.setOnClickListener(v->click.run());
+        return b;
+    }
+    private void copy(){
+        if(answer.isEmpty())return;
+        try{
+            ctx.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("AI Studio",answer));
+            copy.setText("已复制");
+            copy.postDelayed(()->copy.setText("复制"),1400);
+        }catch(RuntimeException e){Toast.makeText(ctx,"无法写入剪贴板",Toast.LENGTH_SHORT).show();}
+    }
+    private void drag(View handle,boolean ball){
+        handle.setOnTouchListener(new View.OnTouchListener(){
+            int x,y;
+            float downX,downY;
+            boolean moved,held;
+            final Runnable hold=()->{
+                if(ball && !moved && !hidden && attached){
+                    held=true;
+                    handle.performLongClick();
+                }
+            };
+            @Override public boolean onTouch(View v,MotionEvent e){
+                int action=e.getActionMasked();
+                if(action==MotionEvent.ACTION_DOWN){
+                    x=params.x;y=params.y;downX=e.getRawX();downY=e.getRawY();
+                    moved=false;held=false;
+                    if(ball)v.postDelayed(hold,ViewConfiguration.getLongPressTimeout());
+                    return true;
+                }
+                int dx=Math.round(e.getRawX()-downX),dy=Math.round(e.getRawY()-downY);
+                if(action==MotionEvent.ACTION_POINTER_DOWN){v.removeCallbacks(hold);held=true;}
+                if(action==MotionEvent.ACTION_MOVE && !held){
+                    if(!moved && Math.hypot(dx,dy)>slop){moved=true;v.removeCallbacks(hold);}
+                    if(moved){
+                        params.x=bound(x+dx,w-params.width);
+                        params.y=bound(y+dy,h-params.height);
+                        update();
+                    }
+                } else if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){
+                    v.removeCallbacks(hold);
+                    if(moved){
+                        right=params.x+params.width/2>=w/2;
+                        anchor=(float)params.y/Math.max(1,h-params.height);
+                        if(ball)layout();
+                    }else if(ball && !held && action==MotionEvent.ACTION_UP && Math.hypot(dx,dy)<=slop){
+                        // A delayed UI thread must not turn a long press into a billable tap.
+                        if(e.getEventTime()-e.getDownTime()>=ViewConfiguration.getLongPressTimeout())v.performLongClick();
+                        else v.performClick();
+                    }
+                }
+                return true;
+            }
+        });
+    }
+    private int bound(int n,int max){return Math.max(0,Math.min(n,max));}
+    void layout(){
+        Point screen=screenSize(windows);
+        w=screen.x;
+        h=screen.y;
+        if(Build.VERSION.SDK_INT>=30){
+            android.graphics.Insets padding=windows.getMaximumWindowMetrics().getWindowInsets()
+                    .getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            w-=padding.left+padding.right;h-=padding.top+padding.bottom;
+        }else h-=dp(72);
+        int margin=dp(expanded?9:5);
+        params.width=Math.min(dp(expanded?350:50),Math.max(dp(48),w-2*margin));
+        params.height=Math.min(dp(expanded?320:50),Math.max(dp(48),h-2*margin));
+        params.x=right?w-params.width-margin:margin;
+        params.y=bound(Math.round(anchor*(h-params.height)),h-params.height);
+        card.setVisibility(expanded?View.VISIBLE:View.GONE);
+        bubble.setVisibility(expanded?View.GONE:View.VISIBLE);
+        update();
+    }
+    static Point screenSize(WindowManager wm){
+        if(Build.VERSION.SDK_INT>=30){
+            android.graphics.Rect bounds=wm.getMaximumWindowMetrics().getBounds();
+            return new Point(bounds.width(),bounds.height());
+        }
+        Point out=new Point();wm.getDefaultDisplay().getRealSize(out);return out;
+    }
+    private void update(){
+        if(attached)try{windows.updateViewLayout(root,params);}
+        catch(RuntimeException e){root.post(actions::stop);}
+    }
+    void hide(boolean value){
+        hidden=value;
+        root.setVisibility(hidden?View.INVISIBLE:View.VISIBLE);
+    }
+    private void expand(boolean state){
+        expanded=state;layout();
+    }
+    void loading(){
+        busy=true;answer="";
+        heading.setText("正在解读…");
+        text.setText("正在等待模型回复，收起小窗后也可以继续。");
+        copy.setText("复制");copy.setEnabled(false);copy.setAlpha(.5f);
+        read.setText("取消");
+        scroll.scrollTo(0,0);
+        bubble.setBackground(rounded(0xff496d63,27));
+        expand(true);
+    }
+    void partial(String content){
+        if(busy)text.setText(content);
+    }
+    void complete(String content,boolean success,long seconds){
+        boolean reveal=!busy || expanded;
+        busy=false;
+        heading.setText(success?"识屏回答 · "+seconds+" 秒":"识屏提示");
+        answer=success?content:"";
+        text.setText(content);
+        copy.setEnabled(success);copy.setAlpha(success?1:.5f);
+        read.setText("再读一次");
+        bubble.setBackground(rounded(GREEN,27));
+        if(reveal)expand(true);
+        if(!success)scroll.scrollTo(0,0);
+    }
+    void close(){
+        if(!attached)return;
+        attached=false;
+        try{windows.removeViewImmediate(root);}catch(RuntimeException ignored){}
+    }
+}

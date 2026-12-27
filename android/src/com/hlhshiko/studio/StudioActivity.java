@@ -32,6 +32,7 @@ public final class StudioActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Map<String,Uri> shared = new ConcurrentHashMap<>();
     private WebView web;
+    private ReaderAccess reader;
     private WebMessagePort channel;
     private ValueCallback<Uri[]> picker;
     private Intent waiting;
@@ -58,6 +59,7 @@ public final class StudioActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        reader=new ReaderAccess(this,this::send);
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.WHITE);
         web = new WebView(this);
@@ -128,6 +130,7 @@ public final class StudioActivity extends Activity {
             @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 // Do not reissue a potentially billable request after Android reclaims a renderer.
                 rendererLost=true;
+                ReaderService.end();
                 ready=false;
                 if(channel!=null){channel.close();channel=null;}
                 root.removeCallbacks(checkLaunch);
@@ -213,9 +216,14 @@ public final class StudioActivity extends Activity {
             root.removeCallbacks(checkLaunch);
             root.removeView(starting);
             dispatchIntent();
+            reader.state("");
             return;
         }
         if (!ready)return;
+        if(op.equals("readerStart")||op.equals("readerStop")){
+            reader.handle(event);
+            return;
+        }
         if (op.equals("release")){shared.clear();sharing=false;return;}
         if (op.equals("external")){external(Uri.parse(event.getString("url")));return;}
         if (op.equals("save") && !saving && picker==null) {
@@ -264,6 +272,7 @@ public final class StudioActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int code,Intent data){
         super.onActivityResult(request,code,data);
+        reader.result(request,code,data);
         if(request==PICK && picker!=null){
             ValueCallback<Uri[]> cb=picker;picker=null;
             List<Uri> files=new ArrayList<>();
@@ -368,9 +377,17 @@ public final class StudioActivity extends Activity {
         });
     }
     @Override public void onBackPressed(){handleBack();}
-    @Override protected void onPause(){super.onPause();if(!rendererLost)web.onPause();}
-    @Override protected void onResume(){super.onResume();if(!rendererLost)web.onResume();}
+    @Override public Object onRetainNonConfigurationInstance(){return reader.retain();}
+    @Override public void onRequestPermissionsResult(int request,String[] names,int[] grants){
+        super.onRequestPermissionsResult(request,names,grants);
+        reader.permissions(request);
+    }
+    @Override protected void onStart(){super.onStart();ReaderService.studioVisible(true);}
+    @Override protected void onStop(){ReaderService.studioVisible(false);super.onStop();}
+    @Override protected void onPause(){reader.pause();super.onPause();if(!rendererLost)web.onPause();}
+    @Override protected void onResume(){super.onResume();reader.resume();if(!rendererLost)web.onResume();}
     @Override protected void onDestroy(){
+        reader.destroy();
         root.removeCallbacks(checkLaunch);
         if(picker!=null && !rendererLost)picker.onReceiveValue(null);
         shared.clear();saving=false;

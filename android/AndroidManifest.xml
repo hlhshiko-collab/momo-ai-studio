@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.hlhshiko.studio"
-    android:versionCode="20000" android:versionName="20.0">
+    android:versionCode="20100" android:versionName="20.1">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application android:label="@string/app" android:icon="@mipmap/launcher" android:roundIcon="@mipmap/launcher"
         android:theme="@style/Studio" android:allowBackup="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/extraction" android:usesCleartextTraffic="false" android:supportsRtl="true">
+        <service android:name=".ReaderService" android:exported="false" android:stopWithTask="true"
+            android:foregroundServiceType="mediaProjection"/>
         <activity android:name=".StudioActivity" android:launchMode="singleTask" android:exported="true"
             android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize|keyboardHidden|keyboard|uiMode"
             android:windowSoftInputMode="adjustResize">

@@ -12,10 +12,10 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg?v=19" type="image/svg+xml" />
     <title>AI Studio · 创作工作台</title>
-    <link rel="stylesheet" href="./chat-render.css?v=20.0" />
-    <link rel="stylesheet" href="./chat-navigation.css?v=20.0" />
-    <link rel="stylesheet" href="./studio.css?v=20.0" />
-    <link rel="stylesheet" href="./workspace.css?v=20.0" />
+    <link rel="stylesheet" href="./chat-render.css?v=20.1" />
+    <link rel="stylesheet" href="./chat-navigation.css?v=20.1" />
+    <link rel="stylesheet" href="./studio.css?v=20.1" />
+    <link rel="stylesheet" href="./workspace.css?v=20.1" />
   </head>
   <body>
     <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -353,7 +353,7 @@
     <div class="session-backdrop" id="sessionBackdrop"></div>
     <aside id="sessionDrawer" aria-label="会话与资料管理">
       <div class="rail-head">
-        <span class="brand"><img src="./icon.svg?v=19" alt="" />AI Studio</span><small>v20.0</small>
+        <span class="brand"><img src="./icon.svg?v=19" alt="" />AI Studio</span><small>v20.1</small>
         <button class="plain mobile" id="sessionCloseBtn" aria-label="关闭侧栏">
           <svg class="ico" aria-hidden="true"><use href="#i-x" /></svg>
         </button>
@@ -774,50 +774,78 @@
             <svg class="ico" aria-hidden="true"><use href="#i-messages-square" /></svg> 返回对话
           </button>
         </div>
+        <div id="readerTabs" class="native-only" role="group" aria-label="识屏方式" hidden>
+          <button id="readerTab" aria-pressed="true">悬浮识屏</button>
+          <button id="manualTab" aria-pressed="false">手动截图</button>
+        </div>
         <div class="panel">
-          <div class="capture" id="capture">
-            <button id="screenUploadBtn">
-              <svg class="ico" aria-hidden="true"><use href="#i-scan-line" /></svg><strong>选择截图</strong
-              ><span>也可以粘贴图片</span>
-            </button>
-            <input id="screenUploadInput" type="file" accept="image/*" hidden /><input
-              id="quickShot"
-              type="file"
-              accept="image/*"
-              hidden
-            />
-            <img id="screenImagePreview" alt="待分析的截图" hidden />
-            <button id="screenClearBtn" class="secondary" disabled>清除截图</button>
+          <div id="readerInfo" class="native-only" hidden>
+            <div class="reader-intro">
+              <span class="reader-orb" aria-hidden="true">
+                <svg class="ico"><use href="#i-scan-line" /></svg>
+              </span>
+              <div>
+                <strong id="readerTitle">点一下，读懂当前画面</strong>
+                <p id="readerSummary">切到其他应用，轻点悬浮球看回答。拖动可换边，长按查看上次回答或结束。</p>
+              </div>
+            </div>
+            <p id="readerPrompt" hidden></p>
+            <p id="readerNotice" role="status"></p>
           </div>
-          <div class="line">
-            <button id="pickAndAsk">选图并直接分析</button
-            ><button id="shareDesktop" hidden>
-              <svg class="ico" aria-hidden="true"><use href="#i-monitor" /></svg> 共享屏幕</button
-            ><button id="popScreen" hidden>
-              <svg class="ico" aria-hidden="true"><use href="#i-panels-top-left" /></svg> 小窗
-            </button>
+          <div id="manualScreen">
+            <div class="capture" id="capture">
+              <button id="screenUploadBtn">
+                <svg class="ico" aria-hidden="true"><use href="#i-scan-line" /></svg><strong>选择截图</strong
+                ><span>也可以粘贴图片</span>
+              </button>
+              <input id="screenUploadInput" type="file" accept="image/*" hidden /><input
+                id="quickShot"
+                type="file"
+                accept="image/*"
+                hidden
+              />
+              <img id="screenImagePreview" alt="待分析的截图" hidden />
+              <button id="screenClearBtn" class="secondary" disabled>清除截图</button>
+            </div>
+            <div class="line">
+              <button id="pickAndAsk">选图并直接分析</button
+              ><button id="shareDesktop" hidden>
+                <svg class="ico" aria-hidden="true"><use href="#i-monitor" /></svg> 共享屏幕</button
+              ><button id="popScreen" hidden>
+                <svg class="ico" aria-hidden="true"><use href="#i-panels-top-left" /></svg> 小窗
+              </button>
+            </div>
+            <div id="screenFrameStatus">安装到安卓桌面后，可以在相册里选择「分享 → AI Studio」。</div>
+            <div id="screenStatus" aria-live="polite"></div>
           </div>
-          <div id="screenFrameStatus">安装到安卓桌面后，可以在相册里选择「分享 → AI Studio」。</div>
-          <div id="screenStatus" aria-live="polite"></div>
-          <div class="screen-options" aria-label="识屏问题预设">
-            <button data-screen-tip="learn">课程讲解</button><button data-screen-tip="translate">翻译画面</button
-            ><button data-screen-tip="shoot">照片点评</button>
+          <div id="screenInstructions">
+            <div class="screen-options" aria-label="识屏问题预设">
+              <button data-screen-tip="learn">课程讲解</button><button data-screen-tip="translate">翻译画面</button
+              ><button data-screen-tip="shoot">照片点评</button>
+            </div>
+            <div class="field">
+              <label for="screenQuestion">想了解什么？</label
+              ><textarea rows="3" id="screenQuestion">请结合画面和文字讲解重点，用通俗的语言解释专业术语。</textarea>
+            </div>
           </div>
-          <div class="field">
-            <label for="screenQuestion">想了解什么？</label
-            ><textarea rows="3" id="screenQuestion">请结合画面和文字讲解重点，用通俗的语言解释专业术语。</textarea>
-          </div>
+          <p id="readerDisclosure" class="native-only" hidden></p>
           <div class="line">
             <button data-settings="models" id="visionModel">
               <svg class="ico" aria-hidden="true"><use href="#i-sliders-horizontal" /></svg> 视觉模型</button
             ><button id="screenAskBtn" class="primary">
               <svg class="ico" aria-hidden="true"><use href="#i-sparkles" /></svg> 分析截图
             </button>
+            <button id="readerAction" class="primary native-only" hidden>开启悬浮球</button>
           </div>
-          <p class="hint">
+          <p class="hint" id="manualHint">
             「选图并直接分析」会将本次选择的图片和问题直接发给模型，可能计费。普通选图可在发送前先检查隐私。
           </p>
+          <p class="hint native-only" id="readerHint" hidden>首次开启请允许悬浮窗，再按系统提示授权共享。锁屏即结束，不保存截图或录音。</p>
         </div>
+        <button class="web-only" id="readerDownload" data-install>
+          <svg class="ico" aria-hidden="true"><use href="#i-panels-top-left" /></svg>安卓应用支持跨应用悬浮识屏
+          <svg class="ico" aria-hidden="true"><use href="#i-arrow-down-to-line" /></svg>
+        </button>
       </section>
     </main>
     <dialog id="settingsDetails" aria-labelledby="settingsTitle">
@@ -1169,7 +1197,7 @@
       <div class="settings-content">
         <div class="hub-badge">
           <img src="./icon.svg?v=19" alt="" />
-          <div><strong>AI Studio</strong><small id="hubVersion">网页版 · v20.0</small></div>
+          <div><strong>AI Studio</strong><small id="hubVersion">网页版 · v20.1</small></div>
           <button class="secondary web-only" data-install>下载应用</button
           ><a class="native-only" href="https://hlhshiko-collab.github.io/momo-ai-studio/" rel="noopener"
             >网页版 ↗</a
@@ -1224,13 +1252,13 @@
       <div class="settings-content">
         <div class="build-info web-only">
           <img src="./icon.svg?v=19" alt="" />
-          <div><strong>AI Studio 安卓体验版</strong><small>v20.0 · Android 8.0 及以上</small></div>
-          <a class="install-link" href="./AI-Studio-20.0.apk" download="AI-Studio-20.0.apk"
+          <div><strong>AI Studio 安卓体验版</strong><small>v20.1 · Android 8.0 及以上</small></div>
+          <a class="install-link" href="./AI-Studio-20.1.apk" download="AI-Studio-20.1.apk"
             ><svg class="ico" aria-hidden="true"><use href="#i-arrow-down-to-line" /></svg>下载 APK</a
           >
         </div>
         <p class="hint web-only">
-          也可以继续使用网页版。安卓应用内置工作台，支持分享文件、桌面快捷方式和系统保存窗口。建议使用新版 Android
+          安卓应用新增「识屏 → 悬浮识屏」。授权后切到其他应用，轻点悬浮球发送一帧并在小窗查看回答。网页版保留手动截图。建议使用新版 Android
           System WebView。
         </p>
         <h3>迁移会话和设置</h3>
@@ -1304,17 +1332,17 @@
       </div>
     </dialog>
     <script src="./lightbox-zoom.js"></script>
-    <script src="./chat-navigation.js?v=20.0"></script>
-    <script src="./chat-render.js?v=20.0"></script>
-    <script src="./models.js?v=20.0"></script>
-    <script src="./office.js?v=20.0"></script>
-    <script src="./attachments.js?v=20.0"></script>
-    <script src="./core.js?v=20.0"></script>
-    <script src="./file-actions.js?v=20.0"></script>
-    <script src="./jobs.js?v=20.0"></script>
-    <script src="./video.js?v=20.0"></script>
-    <script src="./studio.js?v=20.0"></script>
-    <script src="./screen.js?v=20.0"></script>
-    <script src="./workspace.js?v=20.0"></script>
+    <script src="./chat-navigation.js?v=20.1"></script>
+    <script src="./chat-render.js?v=20.1"></script>
+    <script src="./models.js?v=20.1"></script>
+    <script src="./office.js?v=20.1"></script>
+    <script src="./attachments.js?v=20.1"></script>
+    <script src="./core.js?v=20.1"></script>
+    <script src="./file-actions.js?v=20.1"></script>
+    <script src="./jobs.js?v=20.1"></script>
+    <script src="./video.js?v=20.1"></script>
+    <script src="./studio.js?v=20.1"></script>
+    <script src="./screen.js?v=20.1"></script>
+    <script src="./workspace.js?v=20.1"></script>
   </body>
 </html>

@@ -1,4 +1,4 @@
-// Shared web and Android controls. No private credentials pass through the app port.
+// Shared web and Android controls. The Android-only capture flow lives in the bundled native.js.
 (() => {
   const native = !!window.nativeStudio;
   const body = document.body;
@@ -12,7 +12,7 @@
     weekday: 'long',
   }).format(new Date());
   if (native) {
-    $('hubVersion').textContent = '安卓体验版 · v20.0';
+    $('hubVersion').textContent = '安卓体验版 · v20.1';
     $('screenFrameStatus').textContent = '系统截图后点「分享 → AI Studio → 屏幕助手」，可先预览再提问。';
   }
 

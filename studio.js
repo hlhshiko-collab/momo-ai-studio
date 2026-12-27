@@ -110,6 +110,7 @@ function syncStudio() {
   $('connectionBtn').dataset.settings =
     video && ($('videoSource').value === 'own' || providerId() === 'momo') ? 'video' : 'connection';
   $('visionModel').textContent = canAskWithPhoto() && selectedModel() ? selectedModel() : '选择视觉模型';
+  window.nativeStudio?.refreshReader?.();
   $('contextMode').textContent = $('apiMode').value === 'chat' ? '文字对话' : image ? '图片创作' : 'Gemini 原生';
   $('chatContext').title = selectedModel() || '选择模型';
   $('chatContext').disabled = requestInProgress;

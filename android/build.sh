@@ -30,8 +30,8 @@ for f in ['LICENSE-lucide.txt','android/native.js']:
 (target/'index.html').write_text(src.replace('<meta charset="utf-8" />','<meta charset="utf-8" />\n    <script src="./native.js"></script>',1))
 PY
 "$build/aapt2" compile --dir android/res -o "$work/res.zip"
-"$build/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml -A "$work/assets" -o "$work/unsigned.apk" "$work/res.zip"
-java com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$platform:$build/core-lambda-stubs.jar" -d "$work/classes" android/src/com/hlhshiko/studio/*.java
+"$build/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml --java "$work/generated" -A "$work/assets" -o "$work/unsigned.apk" "$work/res.zip"
+java com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$platform:$build/core-lambda-stubs.jar" -d "$work/classes" "$work/generated/com/hlhshiko/studio/R.java" android/src/com/hlhshiko/studio/*.java
 "$build/d8" --release --min-api 26 --lib "$platform" --output "$work/dex" "$work"/classes/com/hlhshiko/studio/*.class
 python3 - "$work" <<'PY'
 import zipfile,sys,pathlib
@@ -39,7 +39,7 @@ w=pathlib.Path(sys.argv[1])
 with zipfile.ZipFile(w/'unsigned.apk','a') as z:z.write(w/'dex/classes.dex','classes.dex',compress_type=zipfile.ZIP_DEFLATED)
 PY
 "$build/zipalign" -f -p 4 "$work/unsigned.apk" "$work/aligned.apk"
-name=AI-Studio-20.0.apk
+name=AI-Studio-20.1.apk
 "$build/apksigner" sign --ks "$STUDIO_KEYSTORE" --ks-pass "file:$STUDIO_PASSWORD_FILE" --v4-signing-enabled false --out "$work/$name" "$work/aligned.apk"
 "$build/apksigner" verify --verbose --print-certs "$work/$name"
 "$build/zipalign" -c 4 "$work/$name"

@@ -10,8 +10,87 @@
   const external = (url) => {
     if (port && /^https:\/\//i.test(url)) send({ op: 'external', url });
   };
-  window.nativeStudio = Object.freeze({ external });
   const id = (key) => document.getElementById(key);
+  // This file only runs in the bundled app. No page timers and no background WebView needed.
+  let floating = true;
+  let reader = { state: 'idle', message: '' };
+  function refreshReader() {
+    if (!port) return;
+    const active = reader.state === 'active';
+    const pending = reader.state === 'starting';
+    const field = (name, hide) => (id(name).hidden = hide);
+    field('readerTabs', false);
+    id('manualTab').setAttribute('aria-pressed', String(!floating));
+    id('readerTab').setAttribute('aria-pressed', String(floating));
+    id('readerTab').textContent = active ? '悬浮识屏 · 已开' : '悬浮识屏';
+    ['manualScreen', 'manualHint', 'screenAskBtn'].forEach((key) => field(key, floating));
+    ['readerInfo', 'readerAction', 'readerHint'].forEach((key) => field(key, !floating));
+    ['screenInstructions', 'visionModel'].forEach((key) => field(key, floating && active));
+    field('readerDisclosure', !floating || active);
+    const provider =
+      providerId() === 'momo' ? 'Momo' : grsaiOrigin().includes('dakka') ? 'Grsai 国内' : 'Grsai 全球';
+    id('readerDisclosure').textContent =
+      '每次点球会把一张截图和上面的问题发给 ' + provider + '，可能计费。请避开密码、支付和私人消息。';
+    id('readerTitle').textContent = active ? '悬浮识屏已开启' : '点一下，读懂当前画面';
+    id('readerSummary').textContent = active
+      ? reader.provider + ' · ' + reader.model
+      : '切到其他应用，轻点悬浮球看回答。拖动可换边，长按查看上次回答或结束。';
+    id('readerPrompt').hidden = !active;
+    id('readerPrompt').textContent = active ? '本次问题 · ' + reader.question : '';
+    id('readerInfo').dataset.state = id('readerAction').dataset.state = reader.state;
+    id('readerNotice').textContent =
+      reader.message || (active ? '悬浮球只在离开工作台后显示。点一次读取一帧，长按查看回答或结束。' : '');
+    id('readerHint').textContent = active
+      ? '如需更换模型或问题，请结束后重新开启。锁屏或系统停止共享也会结束本次识屏。'
+      : '请允许悬浮窗，再按提示授权。可选时建议只共享目标应用。锁屏即结束，不保存截图，不录音。';
+    id('readerAction').disabled = pending;
+    id('readerAction').textContent = active ? '结束悬浮识屏' : pending ? '等待授权…' : '开启悬浮球';
+  }
+  function switchReader(show) {
+    floating = show;
+    refreshReader();
+  }
+  function startReader(event) {
+    if (!port || !event.isTrusted || !floating || workspace !== 'screen' || reader.state === 'starting')
+      return;
+    if (reader.state === 'active') {
+      send({ op: 'readerStop' });
+      return;
+    }
+    const key = id('apiKey').value.trim();
+    const model = selectedModel();
+    if (!key) {
+      openSettings('connection');
+      status('请先填写当前服务商的 API Key。');
+      return;
+    }
+    if (!canAskWithPhoto() || !model || nativeImageModel(model)) {
+      openSettings('models');
+      status('悬浮识屏需要支持图片输入的对话模型。');
+      return;
+    }
+    const question = id('screenQuestion').value.trim() || '请简要讲解画面中的内容和重点。';
+    if (question.length > 4000) {
+      id('readerNotice').textContent = '请将问题缩短至 4000 字以内。';
+      return;
+    }
+    try {
+      const kind = isGeminiChat() ? 'gemini' : useResponses() ? 'responses' : 'chat';
+      const url =
+        kind === 'gemini'
+          ? geminiEndpoint(model).replace(':generateContent', ':streamGenerateContent') + '?alt=sse'
+          : base() + (kind === 'responses' ? '/responses' : '/chat/completions');
+      const dest = new URL(url);
+      if (dest.protocol !== 'https:' || dest.username || dest.password || dest.hash) throw Error();
+      reader = { state: 'starting', message: '请按提示允许显示悬浮窗和共享画面。' };
+      refreshReader();
+      send({ op: 'readerStart', provider: providerId(), kind, url, model, key, question });
+    } catch {
+      reader = { state: 'idle', message: '请检查 HTTPS 服务地址，并在应用中重试。' };
+      refreshReader();
+    }
+  }
+  window.nativeStudio = Object.freeze({ external, refreshReader });
   const release = () => {
     if (!shared) return;
     shared = null;
@@ -79,7 +158,8 @@
       return;
     }
     if (view === 'screen' && screenLatestImage && !confirm('替换上次选择的截图？')) return;
-    if (view === 'video' && shared.files.length && frameMode && !confirm('切换到自由参考模式并添加图片？')) return;
+    if (view === 'video' && shared.files.length && frameMode && !confirm('切换到自由参考模式并添加图片？'))
+      return;
     busy = true;
     targets().forEach((btn) => (btn.disabled = true));
     try {
@@ -97,6 +177,7 @@
       dialog.close();
       for (const el of document.querySelectorAll('dialog[open]')) el.close();
       goTo(view);
+      if (view === 'screen') switchReader(false);
       const input = id(view === 'video' ? 'videoPrompt' : view === 'screen' ? 'screenQuestion' : 'prompt');
       if (text.trim()) {
         input.value = (input.value.trim() ? input.value + '\n' : '') + text;
@@ -146,8 +227,14 @@
     port = e.ports[0];
     port.onmessage = (event) => {
       const msg = JSON.parse(event.data);
-      if (msg.op === 'open' && ['chat', 'image', 'video', 'screen'].includes(msg.message)) goTo(msg.message);
-      else if (msg.op === 'share') present(msg);
+      if (msg.op === 'readerState') {
+        if (!msg.message && reader.state === msg.state) msg.message = reader.message;
+        reader = msg;
+        refreshReader();
+      } else if (msg.op === 'open' && ['chat', 'image', 'video', 'screen'].includes(msg.message)) {
+        if (msg.message === 'screen') switchReader(true);
+        goTo(msg.message);
+      } else if (msg.op === 'share') present(msg);
       else if (saving && msg.id === saving.id) {
         if (msg.op === 'next') nextChunk();
         else if (msg.op === 'saved') {
@@ -157,9 +244,19 @@
       }
     };
     id('incoming').addEventListener('close', () => {
-      if (!busy) release();
+      if (!busy && !id('incoming').open) release();
     });
     targets().forEach((btn) => (btn.onclick = () => accept(btn.dataset.receive)));
+    id('readerTab').onclick = () => switchReader(true);
+    id('manualTab').onclick = () => switchReader(false);
+    id('readerAction').onclick = startReader;
+    id('screenUploadInput').addEventListener('change', () => switchReader(false));
+    for (const name of ['apiKey', 'baseUrl', 'grsaiNode', 'activeProvider']) {
+      id(name).addEventListener('change', () => {
+        if (reader.state === 'active') send({ op: 'readerStop' });
+      });
+    }
+    refreshReader();
     if (typeof window.studioBack === 'function') send({ op: 'ready' });
   });
   document.addEventListener(

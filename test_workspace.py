@@ -13,7 +13,7 @@ from zipfile import ZipFile
 from playwright.sync_api import sync_playwright, expect
 import test_studio as t
 
-APK = t.ROOT / 'AI-Studio-20.0.apk'
+APK = t.ROOT / 'AI-Studio-20.1.apk'
 ORIGIN = 'https://appassets.androidplatform.net'
 TICKET = '/incoming/87654321-1234-1234-1234-123456789abc'
 check = t.check
@@ -39,6 +39,11 @@ def home(b):
         q('#imageViewBtn').click()
         q('#screenViewBtn').click()
         assert p.evaluate("workspace==='screen'&&!imageMode()")
+        expect(q('#readerTabs')).to_be_hidden()
+        expect(q('#manualScreen')).to_be_visible()
+        q('#readerDownload').click()
+        expect(q('#transfer')).to_be_visible()
+        q('#transfer [data-close]').click()
         q('[data-screen-tip=shoot]').click()
         expect(q('#screenQuestion')).to_have_value('请从构图、光线、色彩和主体表现四方面点评照片，给出下次拍摄和后期调整的具体建议。')
         p.context.close()
@@ -98,6 +103,76 @@ def home(b):
     p.context.close()
     return data
 
+def floating_reader(p):
+    q=p.locator
+    q('#screenViewBtn').click()
+    expect(q('#readerTab')).to_have_attribute('aria-pressed','true')
+    expect(q('#manualScreen')).to_be_hidden()
+    expect(q('#readerDownload')).to_be_hidden()
+    for w in (320,360,393,428,760):
+        p.set_viewport_size({'width':w,'height':795})
+        assert p.evaluate("document.body.scrollWidth<=innerWidth && $('readerAction').scrollWidth <= $('readerAction').clientWidth+1")
+    p.set_viewport_size({'width':360,'height':780})
+    q('#readerAction').click()
+    expect(q('#settingsDetails')).to_be_visible()
+    q('#applySettings').click()
+    check('readerStart' not in p.evaluate('outgoing'),'安卓专属入口，5 种屏宽和缺少密钥时的引导')
+    p.evaluate("""()=>{
+      $('apiMode').value='chat';$('manualModel').value='gpt-vision';$('apiKey').value='only-on-device';
+      $('responseAPI').value='chat'; $('prompt').value='不外发草稿';
+      syncStudio();$('readerAction').click();
+    }""")
+    check('readerStart' not in p.evaluate('outgoing'),'脚本点击不会发起屏幕授权')
+    q('[data-screen-tip=translate]').click()
+    q('#readerAction').click()
+    expect(q('#readerAction')).to_be_disabled()
+    p.wait_for_function("()=>outgoing.includes('readerStart')")
+    assert p.evaluate("""()=>readerMsg.kind==='chat' && readerMsg.provider==='grsai' &&
+        readerMsg.question.includes('翻译') && readerMsg.model==='gpt-vision' &&
+        readerMsg.url==='https://grsai.dakka.com.cn/v1/chat/completions' &&
+        readerMsg.key==='only-on-device' && !JSON.stringify(readerMsg).includes('不外发草稿')""")
+    p.evaluate("post({op:'readerState',state:'idle',message:'已取消共享，没有读取画面。'})")
+    expect(q('#readerNotice')).to_contain_text('已取消共享')
+    expect(q('#readerAction')).to_be_enabled()
+    check(p.evaluate("outgoing.filter(op=>op==='readerStart').length===1"),'取消授权可恢复，隔离聊天草稿与截图问题')
+    p.evaluate("""()=>{$('responseAPI').value='responses';providerConfig.profiles.grsai.node='global';}""")
+    q('#readerAction').click()
+    p.wait_for_function("()=>readerMsg.kind==='responses'")
+    assert p.evaluate("readerMsg.url==='https://grsaiapi.com/v1/responses'")
+    p.evaluate("""post({op:'readerState',state:'active',provider:'Grsai 全球',model:'gpt-vision',question:'翻译'})""")
+    expect(q('#readerAction')).to_have_text('结束悬浮识屏')
+    expect(q('#screenInstructions')).to_be_hidden()
+    expect(q('#readerSummary')).to_contain_text('Grsai 全球')
+    assert 'only-on-device' not in q('#screenWorkspace').inner_text()
+    q('#manualTab').click()
+    expect(q('#screenUploadBtn')).to_be_visible()
+    q('#readerTab').click()
+    q('#readerAction').click()
+    p.wait_for_function("()=>outgoing.includes('readerStop')")
+    p.evaluate("post({op:'readerState',state:'idle',message:'结束'})")
+    check('不外发草稿'==q('#prompt').input_value(),'全球节点 Responses、共享状态和停止，保留原对话草稿')
+    p.evaluate("""()=>{$('apiMode').value='v1beta';$('manualModel').value='gemini-vision';syncStudio();}""")
+    q('#readerAction').click()
+    p.wait_for_function("()=>readerMsg.kind==='gemini'")
+    assert p.evaluate("readerMsg.url==='https://grsaiapi.com/v1beta/models/gemini-vision:streamGenerateContent?alt=sse'")
+    p.evaluate("post({op:'readerState',state:'idle',message:''})")
+    p.evaluate("""()=>{providerConfig.active='momo';$('apiMode').value='chat';$('manualModel').value='omni';
+      $('baseUrl').value='http://invalid.example/v1';syncStudio()}""")
+    q('#readerAction').click()
+    expect(q('#readerNotice')).to_contain_text('HTTPS')
+    p.evaluate("$('baseUrl').value='https://api.momoapi.icu/v1'")
+    q('#readerAction').click()
+    p.wait_for_function("()=>readerMsg.provider==='momo'")
+    assert p.evaluate("readerMsg.url==='https://api.momoapi.icu/v1/chat/completions'")
+    p.evaluate("post({op:'readerState',state:'active',provider:'Momo',model:'omni',question:'翻译'})")
+    expect(q('#readerAction')).to_have_text('结束悬浮识屏')
+    p.evaluate("$('apiKey').dispatchEvent(new Event('change'))")
+    p.wait_for_function("()=>outgoing.filter(op=>op==='readerStop').length===2")
+    p.evaluate("post({op:'readerState',state:'idle',message:''})")
+    check(p.evaluate("outgoing.filter(op=>op==='readerStart').length===4"),'Gemini 和 Momo 路由、拒绝明文、切换凭证结束识屏')
+    p.evaluate("""()=>{$('prompt').value='';$('apiKey').value='';providerConfig.active='grsai';
+       providerConfig.profiles.grsai.node='china';$('manualModel').value='';goTo('chat')}""")
+
 def android(b,data):
     bundle=ZipFile(APK)
     def route(r):
@@ -127,6 +202,7 @@ def android(b,data):
       window.post=m=>peer.postMessage(JSON.stringify(m));
       peer.onmessage=e=>{
         const m=JSON.parse(e.data);outgoing.push(m.op);
+        if(m.op==='readerStart')window.readerMsg=m;
         if(m.op==='save'){window.total=m.size;post({op:'next',id:m.id});}
         if(m.op==='chunk'){
            pieces.push(m.content);total-=atob(m.content).length;
@@ -149,18 +225,24 @@ def android(b,data):
     q('#applySettings').click()
     check(p.evaluate("sessions.some(x=>x.messages?.length===2)&&exportSnippets()[0]==='我的草稿'&&!$('apiKey').value"),
           '网页版备份导入安装包内工作台，恢复记录和提示词，密钥保持为空')
+    floating_reader(p)
     p.evaluate("""post({op:'share',text:'相册分享测试',files:[]})""")
     expect(q('#incoming')).to_be_visible()
     q('[data-receive=chat]').click()
     expect(q('#prompt')).to_have_value('相册分享测试')
+    p.wait_for_function("()=>outgoing.includes('release')")
     check('release' in p.evaluate('outgoing'),'系统文字分享进入草稿并释放临时引用')
     files=[dict(name='照片.png',type='image/png',path=TICKET,size=len(t.PHOTO))]
-    for view,selector in [('chat','.attach-thumb img'),('image','.attach-thumb img'),('video','#videoImagePreview img'),('screen','#screenImagePreview')]:
+    # The chat and image workspaces reuse a thumbnail element. As in StudioActivity, wait for the
+    # previous temporary file to be released before delivering the next Android share.
+    for index,(view,selector) in enumerate([('chat','.attach-thumb img'),('image','.attach-thumb img'),('video','#videoImagePreview img'),('screen','#screenImagePreview')], start=2):
         p.evaluate("files=>post({op:'share',text:'',files})",files)
         expect(q('#incoming')).to_be_visible()
         q(f'[data-receive={view}]').click()
+        p.wait_for_function("n=>outgoing.filter(x=>x==='release').length===n",arg=index)
         expect(q(selector).first).to_be_visible()
         assert p.evaluate("workspace") == (view if view in ('screen','video') else 'chat')
+        if view in ('chat','image'): assert p.evaluate("imageMode()") == (view=='image')
     check(not t.traffic and not t.errors,'模拟安卓分享图片到四个入口，缩略图正常且不自动提交')
     p.evaluate("studioBack()")
     p.evaluate("post({op:'open',message:'video'})")
