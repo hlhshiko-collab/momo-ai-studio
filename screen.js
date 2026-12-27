@@ -9,6 +9,7 @@ function screenSetImage(dataUrl, label) {
   screenLatestImage = dataUrl;
   $('screenImagePreview').src = dataUrl;
   $('screenImagePreview').hidden = false;
+  $('screenUploadBtn').hidden = true;
   $('screenClearBtn').disabled = false;
   screenFrameStatus(label + '；截图已就绪，尚未发送给 AI。');
 }
@@ -16,6 +17,7 @@ function clearScreenImage() {
   screenLatestImage = null;
   $('screenImagePreview').removeAttribute('src');
   $('screenImagePreview').hidden = true;
+  $('screenUploadBtn').hidden = false;
   $('screenClearBtn').disabled = true;
   screenFrameStatus('尚未选择截图。');
   screenStatus('截图已清除。');

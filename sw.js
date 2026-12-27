@@ -1,25 +1,29 @@
-const CACHE = 'momo-ai-studio-v19.2.0';
+const CACHE = 'momo-ai-studio-v20.0.0';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg?v=19',
-  './chat-render.css?v=19.2',
-  './chat-navigation.css?v=19.2',
-  './studio.css?v=19.2',
+  './chat-render.css?v=20.0',
+  './chat-navigation.css?v=20.0',
+  './studio.css?v=20.0',
   './lightbox-zoom.js',
-  './chat-navigation.js?v=19.2',
-  './chat-render.js?v=19.2',
-  './scenes.js?v=19.2',
-  './models.js?v=19.2',
-  './office.js?v=19.2',
-  './attachments.js?v=19.2',
-  './core.js?v=19.2',
-  './file-actions.js?v=19.2',
-  './jobs.js?v=19.2',
-  './video.js?v=19.2',
-  './studio.js?v=19.2',
-  './screen.js?v=19.2',
+  './chat-navigation.js?v=20.0',
+  './chat-render.js?v=20.0',
+  './dawn.webp',
+  './sea.webp',
+  './orbit.webp',
+  './models.js?v=20.0',
+  './office.js?v=20.0',
+  './attachments.js?v=20.0',
+  './core.js?v=20.0',
+  './file-actions.js?v=20.0',
+  './jobs.js?v=20.0',
+  './video.js?v=20.0',
+  './studio.js?v=20.0',
+  './screen.js?v=20.0',
+  './workspace.js?v=20.0',
+  './workspace.css?v=20.0',
 ];
 const INDEX_CACHE_KEY = new URL('./index.html', self.registration.scope).toString();
 
@@ -132,7 +136,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(handleSharedScreenImage(request));
     return;
   }
-  if (request.method !== 'GET') return;
+  if (request.method !== 'GET' || /\.apk(?:\.sha256)?$/i.test(url.pathname)) return;
 
   const isPage = request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/');
   if (isPage) {

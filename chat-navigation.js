@@ -34,7 +34,14 @@
     const height = window.innerHeight;
     if (!questions.length || !rect.height) return;
     const inset = nav.offsetHeight + document.querySelector('.topbar').offsetHeight + 10;
-    const range = Math.max(0, rect.height - height + inset + document.getElementById('composeDock').offsetHeight);
+    const range = Math.max(
+      0,
+      rect.height -
+        height +
+        inset +
+        document.getElementById('composeDock').offsetHeight +
+        document.getElementById('mobileNav').offsetHeight
+    );
     const position = Math.max(0, Math.min(range, inset - messages.getBoundingClientRect().top));
     const percent = (range ? Math.round((100 * position) / range) : 100) + '%';
     if (progress.textContent !== percent) {

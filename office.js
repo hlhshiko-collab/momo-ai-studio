@@ -66,7 +66,11 @@ const Office = (() => {
         try {
           inflater = new DecompressionStream('deflate-raw');
         } catch {
-          throw Error('浏览器版本过旧，请更新 Chrome，或将文档转为 PDF。');
+          throw Error(
+            window.nativeStudio
+              ? '此设备需要更新 Android System WebView 后才能解压文档，也可在新版浏览器使用网页版。'
+              : '浏览器版本过旧，请更新 Chrome，或将文档转为 PDF。'
+          );
         }
         const input = new Blob([bytes]).stream().pipeThrough(inflater).getReader();
         bytes = new Uint8Array(size);

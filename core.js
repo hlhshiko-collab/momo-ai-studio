@@ -6,6 +6,7 @@ let requestInProgress = false;
 const drafts = new Map();
 let renderingHistory = false;
 function stashDraft() {
+  window.rememberPosition?.();
   if (!activeSessionId) return;
   const value = $('prompt').value;
   if (value || state.pendingImages.length || state.pendingFiles.length)
@@ -411,16 +412,20 @@ function persistSessions() {
       )
     )
       throw Error();
+    return true;
   } catch (e) {
     $('saveNote').textContent = '会话保存空间不足，请先导出重要内容或清理旧记录。';
+    return false;
   }
 }
 function persistFavorites() {
   try {
     if (!safeStoreSet(FAVORITES_KEY, JSON.stringify({ version: 1, favorites: favorites.slice(0, 500) })))
       throw Error();
+    return true;
   } catch (e) {
     $('saveNote').textContent = '收藏保存空间不足，请导出资料备份后清理部分收藏。';
+    return false;
   }
 }
 function isFavorite(sessionId, messageId) {
@@ -615,6 +620,7 @@ function createSession() {
   state.messages = [];
   loadDraft();
   $('messages').replaceChildren();
+  window.toggleReading?.(false);
   const w = document.createElement('div');
   w.className = 'welcome';
   const strong = document.createElement('strong');
@@ -911,6 +917,31 @@ $('favoritesViewBtn').addEventListener('click', () => {
   if (favoritesView) renderFavoriteList();
   else renderSessionList();
 });
+// The backup schema contains no credential fields. Also remove known keys a user
+// may have pasted into chat, a favorite, a title or a custom system prompt.
+function backupJSON(value) {
+  const keys = [
+    ...new Set(
+      [
+        $('apiKey').value,
+        $('videoApiKey').value,
+        providerConfig?.profiles?.grsai?.apiKey,
+        providerConfig?.profiles?.momo?.apiKey,
+      ]
+        .filter((k) => typeof k === 'string' && k.trim().length >= 6)
+        .map((k) => k.trim())
+    ),
+  ];
+  return JSON.stringify(
+    value,
+    (field, v) => {
+      if (typeof v !== 'string') return v;
+      for (const key of keys) v = v.replaceAll(key, '[已隐藏密钥]');
+      return v;
+    },
+    2
+  );
+}
 function downloadTextFile(filename, content, mime) {
   const blob = new Blob([content], { type: mime + ';charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -978,6 +1009,7 @@ $('backupDataBtn').addEventListener('click', () => {
     const backup = {
       app: 'momo-ai-studio',
       backupVersion: 1,
+      snippets: window.exportSnippets?.() || [],
       exportedAt: new Date().toISOString(),
       sessions: sessions.map((x) => ({
         id: x.id,
@@ -998,10 +1030,12 @@ $('backupDataBtn').addEventListener('click', () => {
     };
     downloadTextFile(
       'AI-Studio-资料备份-' + new Date().toISOString().slice(0, 10) + '.json',
-      JSON.stringify(backup, null, 2),
+      backupJSON(backup),
       'application/json'
     );
-    status('资料备份已导出。文件不含 API Key，也不包含图片文件。');
+    status(
+      window.nativeStudio ? '请在系统窗口中选择备份位置。' : '资料备份已导出。文件不含 API Key，也不包含图片文件。'
+    );
   } catch (e) {
     status('资料备份失败：' + e.message);
   }
@@ -1017,7 +1051,7 @@ $('restoreDataFile').addEventListener('change', async () => {
       throw new Error('不是受支持的 AI Studio 资料备份文件');
     if (
       !confirm(
-        '将把备份中的会话和收藏合并到当前资料中；同 ID 会话以更新时间较新的记录为准。非敏感设置会恢复，当前 API Key 不会被读取、覆盖或导入。是否继续？'
+        '将合并会话、收藏和提示词，保留同一会话中更新较晚的版本。非敏感设置会恢复，当前 API Key 不会被读取、覆盖或导入。是否继续？'
       )
     )
       return;
@@ -1052,6 +1086,7 @@ $('restoreDataFile').addEventListener('change', async () => {
     sessions = Array.from(map.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     if (!sessions.some((x) => x.id === activeSessionId))
       activeSessionId = sessions.find((x) => !x.archivedAt)?.id || sessions[0]?.id || '';
+    const snippetsRestored = window.mergeSnippets?.(data.snippets);
     const favs = Array.isArray(data.favorites)
       ? data.favorites
           .filter(
@@ -1096,11 +1131,18 @@ $('restoreDataFile').addEventListener('change', async () => {
       renderSessionMessages(current);
       activateModeModels($('apiMode').value, { autoFetch: true, quiet: true });
     }
-    persistSessions();
-    persistFavorites();
+    const sessionsSaved = persistSessions();
+    const favoritesSaved = persistFavorites();
     renderSessionList();
     renderFavoriteList();
-    status('资料恢复并合并成功。API Key 保持原样；如设置中没有 Key，请在连接设置里自行填写。');
+    syncStudio();
+    status(
+      !sessionsSaved || !favoritesSaved
+        ? '本机空间不足，部分记录仅在本次打开时可用。请保留原备份。'
+        : snippetsRestored === false
+          ? '会话已合并，部分提示词超出本机容量。当前 Key 保持原样。'
+          : '资料合并成功。当前 Key 保持原样，需要时请在「连接」里填写。'
+    );
   } catch (e) {
     status('资料恢复失败：' + e.message);
   } finally {
@@ -2023,7 +2065,8 @@ function downloadImage(src) {
       setTimeout(() => URL.revokeObjectURL(url), 30000);
     })
     .catch(() => {
-      window.open(src, '_blank', 'noopener');
+      if (window.nativeStudio) window.nativeStudio.external(src);
+      else window.open(src, '_blank', 'noopener');
       status('图片链接已在新页面打开；如未自动下载，请长按图片保存。');
     });
 }
@@ -2874,6 +2917,7 @@ $('clearBtn').onclick = () => {
   refreshFileOptions();
   loadDraft();
   $('messages').replaceChildren();
+  window.toggleReading?.(false);
   const w = document.createElement('div');
   w.className = 'welcome';
   const title = document.createElement('strong');
@@ -2900,7 +2944,7 @@ $('exportSettingsBtn').addEventListener('click', () => {
       if (el) cfg.settings[id] = el.value;
     });
     cfg.settings.rememberKey = false;
-    const blob = new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json;charset=utf-8' });
+    const blob = new Blob([backupJSON(cfg)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -2909,7 +2953,11 @@ $('exportSettingsBtn').addEventListener('click', () => {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
-    status('设置备份已导出。文件不包含 API Key，请在新设备手动填写。');
+    status(
+      window.nativeStudio
+        ? '请在系统窗口中选择备份位置。'
+        : '设置备份已导出。文件不包含 API Key，请在新设备手动填写。'
+    );
   } catch (e) {
     status('备份失败：' + e.message);
   }

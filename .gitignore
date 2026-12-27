@@ -1,0 +1,14 @@
+# Local builds and device-specific state
+__pycache__/
+*.pyc
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.pk8
+*password*
+local.properties
+.env*
+signing/

@@ -19,6 +19,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') document.body.classList.remove('sessions-open');
 });
 function setWorkspace(view) {
+  if (view !== workspace) window.rememberPosition?.();
+  window.toggleReading?.(false);
   if (workspace === 'screen' && view !== 'screen') window.stopSharing?.();
   workspace = view;
   document.body.classList.remove('sessions-open');
@@ -29,10 +31,12 @@ function setWorkspace(view) {
   if (view === 'video') renderJobs();
   syncStudio();
   if (view === 'chat') fitPrompt();
-  window.scrollTo(0, 0);
+  window.scrollTo({ top: window.studioPosition?.() || 0, behavior: 'instant' });
   window.refreshChatQuickNav?.();
 }
 function goTo(view) {
+  if (workspace === 'chat') window.rememberPosition?.();
+  if (view === 'screen' && imageMode() && !requestInProgress && !readingPhotos) goTo('chat');
   if (view === 'video' || view === 'screen') {
     setWorkspace(view);
     return;
@@ -89,7 +93,7 @@ function syncStudio() {
   }[active];
   $('intro').hidden = filled;
   $('welcomeTitle').firstChild.nodeValue = image ? '图片创作' : '今天想创作什么？';
-  $('startCards').hidden = $('chatIdeas').hidden = image;
+  $('ideaHeader').hidden = $('startCards').hidden = $('chatIdeas').hidden = image;
   $('imageIdeas').hidden = !image;
   $('chatWorkspace').classList.toggle('has-thread', filled);
   $('chatWorkspace').classList.toggle('picture', image);
@@ -112,6 +116,7 @@ function syncStudio() {
   $('chatContext').classList.toggle('empty', !selectedModel());
   $('sessionDrawer').classList.toggle('archive', archivedView);
   $('sessionDrawer').classList.toggle('favorites', favoritesView);
+  window.updateEntry?.(active, filled);
 }
 new MutationObserver(syncStudio).observe($('messages'), { childList: true });
 new MutationObserver(syncStudio).observe($('sessionList'), { childList: true });
@@ -186,6 +191,7 @@ function openSettings(tab) {
     notify('当前对话正在生成，完成后即可修改设置。');
     return;
   }
+  $('hub').close();
   const modal = $('settingsDetails');
   document
     .querySelectorAll('[data-tab]')
@@ -198,7 +204,7 @@ function openSettings(tab) {
     tab === 'models'
       ? modeDisplayName()
       : tab === 'connection'
-        ? 'API Key 只保存在当前浏览器。'
+        ? 'API Key 只保存在当前设备，不随备份迁移。'
         : '更改自动保存在本机。'
   );
 }
@@ -228,7 +234,7 @@ $('grsaiForVideo').onclick = () => {
 $('favoritesViewBtn').addEventListener('click', syncStudio);
 syncStudio();
 fitPrompt();
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+if (!window.nativeStudio && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   window.addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
