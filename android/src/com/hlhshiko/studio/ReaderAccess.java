@@ -61,7 +61,8 @@ final class ReaderAccess {
         String status=active!=null?"active":pending!=null || ReaderService.starting()?"starting":"idle";
         try {
             JSONObject data=new JSONObject().put("op","readerState").put("state",status).put("message",message);
-            if(active!=null)data.put("provider",active.provider).put("model",active.model).put("question",active.question);
+            if(active!=null)data.put("provider",active.provider).put("model",active.model)
+                    .put("question",active.question).put("hd",active.hd);
             report.accept(data);
         } catch(JSONException ignored){}
     }

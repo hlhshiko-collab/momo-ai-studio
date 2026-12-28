@@ -42,13 +42,15 @@ public final class StudioActivity extends Activity {
                 JSONObject body=new JSONObject(bytes.toString("UTF-8"));
                 JSONArray parts=body.getJSONArray("messages").getJSONObject(0).getJSONArray("content");
                 String url=parts.getJSONObject(1).getJSONObject("image_url").getString("url");
-                byte[] jpeg=Base64.decode(url.split(",")[1],Base64.NO_WRAP);
-                android.graphics.Bitmap image=BitmapFactory.decodeByteArray(jpeg,0,jpeg.length);
+                byte[] bytes=Base64.decode(url.split(",")[1],Base64.NO_WRAP);
+                BitmapFactory.Options options=new BitmapFactory.Options();
+                android.graphics.Bitmap image=BitmapFactory.decodeByteArray(bytes,0,bytes.length,options);
                 check(image!=null && image.getHeight()>0 && image.getWidth()>0);
+                check(url.startsWith("data:"+options.outMimeType+";base64,"));
                 calls++;
                 String value="模拟回答 "+calls+" · "+image.getWidth()+" × "+image.getHeight();
                 image.recycle();
-                Log.i(TAG,"JPEG accepted #"+calls);
+                Log.i(TAG,"Frame accepted #"+calls+" · "+options.outMimeType);
                 // Leave time to collapse the card during both phases of a local reply.
                 Thread.sleep(3000);
                 String event="data: {\"choices\":[{\"delta\":{\"content\":\""+value+"\"}}]}\n\n";
@@ -73,15 +75,32 @@ public final class StudioActivity extends Activity {
     static void tests()throws Exception{
         JSONObject chat=fixture("chat","v1/chat/completions");
         VisionCall first=new VisionCall(new VisionCall.Config(chat));
-        JSONObject payload=first.payload("AAA");
+        JSONObject payload=first.payload("image/png","AAA");
         check(payload.getJSONArray("messages").length()==1 && !payload.toString().contains("offline"));
+        JSONObject photo=payload.getJSONArray("messages").getJSONObject(0).getJSONArray("content")
+                .getJSONObject(1).getJSONObject("image_url");
+        check(photo.getString("url").equals("data:image/png;base64,AAA") && !photo.has("detail"));
+        chat.put("model","gpt-6.3-astra");
+        for(boolean hd:new boolean[]{true,false}){
+            VisionCall gpt=new VisionCall(new VisionCall.Config(chat.put("hd",hd)));
+            JSONArray parts=gpt.payload("image/jpeg","BB").getJSONArray("messages").getJSONObject(0).getJSONArray("content");
+            check(!parts.getJSONObject(0).getString("text").contains("简短"));
+            JSONObject image=parts.getJSONObject(1).getJSONObject("image_url");
+            check(image.getString("url").equals("data:image/jpeg;base64,BB"));
+            check(hd?"high".equals(image.getString("detail")):!image.has("detail"));
+        }
         check("A".equals(parse(first,"{\"choices\":[{\"message\":{\"content\":\"A\"}}]}")));
         check("AB".equals(parse(first,"data: {\"choices\":[{\"delta\":{\"content\":\"A\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"B\"}}]}\n\ndata: [DONE]\n")));
         VisionCall gem=new VisionCall(new VisionCall.Config(fixture("gemini","v1beta/models/qa:streamGenerateContent?alt=sse")));
-        check(gem.payload("AA").getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(1).has("inlineData"));
+        JSONObject inline=gem.payload("image/png","AA").getJSONArray("contents").getJSONObject(0)
+                .getJSONArray("parts").getJSONObject(1).getJSONObject("inlineData");
+        check("image/png".equals(inline.getString("mimeType")) && "AA".equals(inline.getString("data")));
         check("Y".equals(parse(gem,"[{\"candidates\":[{\"content\":{\"parts\":[{\"thought\":true,\"text\":\"X\"},{\"text\":\"Y\"}]}}]}]")));
-        VisionCall responses=new VisionCall(new VisionCall.Config(fixture("responses","v1/responses")));
-        check(!responses.payload("AA").getBoolean("store"));
+        VisionCall responses=new VisionCall(new VisionCall.Config(fixture("responses","v1/responses").put("model","gpt-6.3-astra")));
+        JSONObject response=responses.payload("image/png","AA");
+        check(!response.getBoolean("store"));
+        JSONObject input=response.getJSONArray("input").getJSONObject(0).getJSONArray("content").getJSONObject(1);
+        check("high".equals(input.getString("detail")) && "data:image/png;base64,AA".equals(input.getString("image_url")));
         check("A".equals(parse(responses,"data: {\"type\":\"response.output_text.delta\",\"delta\":\"A\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"output_text\":\"A\"}}\n")));
         for(String url:new String[]{"http://grsaiapi.com/v1/chat/completions","https://example.org/v1/chat/completions","https://grsaiapi.com/v1/chat/completions?x=4"}){
             boolean rejected=false;
@@ -89,11 +108,28 @@ public final class StudioActivity extends Activity {
             check(rejected);
         }
         ByteBuffer padded=ByteBuffer.allocate(64*272-16);
-        check(ReaderFrame.jpeg(padded,64,64,4,272)==null);
-        for(int y=0;y<64;y++)for(int x=0;x<64;x++)padded.putInt(y*272+x*4,x<32?-1:255);
-        check(ReaderFrame.jpeg(padded,64,64,4,272).length>100);
-        check(ReaderFrame.size(1440,3200).y==1920);
-        Log.i(TAG,"PASS protocols / stream / bad hosts / black frame / padded RGBA / resize");
+        check(ReaderFrame.encode(padded,64,64,4,272,true)==null);
+        ByteBuffer sparse=ByteBuffer.allocate(360*740*4);
+        for(int i=0;i<360*60;i++)sparse.putInt(i*4,-1);
+        check(ReaderFrame.encode(sparse,360,740,4,1440,true)==null);
+        for(int i=0;i<360*740;i++)sparse.putInt(i*4,-1);
+        check(ReaderFrame.encode(sparse,360,740,4,1440,true)==null);
+        for(int x=40;x<240;x++)for(int y=64;y<73;y++)sparse.putInt((y*360+x)*4,255);
+        check(ReaderFrame.encode(sparse,360,740,4,1440,true)!=null);
+        for(int y=0;y<64;y++)for(int x=0;x<64;x++)padded.putInt(y*272+x*4,x<32?-1:0x123456ff);
+        ReaderFrame png=ReaderFrame.encode(padded,64,64,4,272,true);
+        check(png.mime.equals("image/png") && png.width==64 && png.height==64);
+        android.graphics.Bitmap decoded=BitmapFactory.decodeByteArray(png.bytes,0,png.bytes.length);
+        check(decoded.getPixel(63,63)==0xff123456 && decoded.getPixel(0,0)==0xffffffff);
+        decoded.recycle();
+        check(ReaderFrame.encode(padded,64,64,4,272,false).mime.equals("image/jpeg"));
+        check(ReaderFrame.size(1080,2400,true).equals(1080,2400));
+        check(ReaderFrame.size(1440,3200,true).equals(1440,3200));
+        check(ReaderFrame.size(2400,1080,true).equals(2400,1080));
+        check(ReaderFrame.size(1080,2400,false).equals(864,1920));
+        android.graphics.Point large=ReaderFrame.size(7680,4320,true);
+        check(large.x<=4096 && large.x*large.y<=5*1024*1024);
+        Log.i(TAG,"PASS protocols / detail / stream / hosts / blank frame / RGBA / PNG / JPEG / dimensions");
     }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);

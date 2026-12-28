@@ -12,10 +12,10 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg?v=19" type="image/svg+xml" />
     <title>AI Studio · 创作工作台</title>
-    <link rel="stylesheet" href="./chat-render.css?v=20.2" />
-    <link rel="stylesheet" href="./chat-navigation.css?v=20.2" />
-    <link rel="stylesheet" href="./studio.css?v=20.2" />
-    <link rel="stylesheet" href="./workspace.css?v=20.2" />
+    <link rel="stylesheet" href="./chat-render.css?v=20.3" />
+    <link rel="stylesheet" href="./chat-navigation.css?v=20.3" />
+    <link rel="stylesheet" href="./studio.css?v=20.3" />
+    <link rel="stylesheet" href="./workspace.css?v=20.3" />
   </head>
   <body>
     <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -48,7 +48,7 @@
       <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
       <symbol id="i-clapperboard" viewBox="0 0 24 24">
         <path d="m12.296 3.464 3.02 3.956" />
-        <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z" />
+        <path d="M20.3 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z" />
         <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
         <path d="m6.18 5.276 3.1 3.899" />
       </symbol>
@@ -353,7 +353,7 @@
     <div class="session-backdrop" id="sessionBackdrop"></div>
     <aside id="sessionDrawer" aria-label="会话与资料管理">
       <div class="rail-head">
-        <span class="brand"><img src="./icon.svg?v=19" alt="" />AI Studio</span><small>v20.2</small>
+        <span class="brand"><img src="./icon.svg?v=19" alt="" />AI Studio</span><small>v20.3</small>
         <button class="plain mobile" id="sessionCloseBtn" aria-label="关闭侧栏">
           <svg class="ico" aria-hidden="true"><use href="#i-x" /></svg>
         </button>
@@ -789,6 +789,13 @@
                 <p id="readerSummary">切到其他应用，轻点悬浮球看回答。拖动可换边，长按查看上次回答或结束。</p>
               </div>
             </div>
+            <div id="readerQuality">
+              <div class="reader-modes" role="group" aria-label="悬浮识屏画质">
+                <button type="button" id="readerHD" aria-pressed="true">高清优先</button>
+                <button type="button" id="readerCompact" aria-pressed="false">兼容模式</button>
+              </div>
+              <p id="readerQualityHint" aria-live="polite"></p>
+            </div>
             <p id="readerPrompt" hidden></p>
             <p id="readerNotice" role="status"></p>
           </div>
@@ -1197,7 +1204,7 @@
       <div class="settings-content">
         <div class="hub-badge">
           <img src="./icon.svg?v=19" alt="" />
-          <div><strong>AI Studio</strong><small id="hubVersion">网页版 · v20.2</small></div>
+          <div><strong>AI Studio</strong><small id="hubVersion">网页版 · v20.3</small></div>
           <button class="secondary web-only" data-install>下载应用</button
           ><a class="native-only" href="https://hlhshiko-collab.github.io/momo-ai-studio/" rel="noopener"
             >网页版 ↗</a
@@ -1252,13 +1259,13 @@
       <div class="settings-content">
         <div class="build-info web-only">
           <img src="./icon.svg?v=19" alt="" />
-          <div><strong>AI Studio 安卓体验版</strong><small>v20.2 · Android 8.0 及以上</small></div>
-          <a class="install-link" href="./AI-Studio-20.2.apk" download="AI-Studio-20.2.apk"
+          <div><strong>AI Studio 安卓体验版</strong><small>v20.3 · Android 8.0 及以上</small></div>
+          <a class="install-link" href="./AI-Studio-20.3.apk" download="AI-Studio-20.3.apk"
             ><svg class="ico" aria-hidden="true"><use href="#i-arrow-down-to-line" /></svg>下载 APK</a
           >
         </div>
         <p class="hint web-only">
-          安卓应用「识屏 → 悬浮识屏」支持进度环。收起小窗可看状态和用时，点圆环查看回答。网页版保留手动截图。建议使用新版 Android
+          安卓应用「识屏 → 悬浮识屏」新增高清识屏，支持系统截取小窗回答。网页版保留手动截图。建议使用新版 Android
           System WebView。
         </p>
         <h3>迁移会话和设置</h3>
@@ -1332,17 +1339,17 @@
       </div>
     </dialog>
     <script src="./lightbox-zoom.js"></script>
-    <script src="./chat-navigation.js?v=20.2"></script>
-    <script src="./chat-render.js?v=20.2"></script>
-    <script src="./models.js?v=20.2"></script>
-    <script src="./office.js?v=20.2"></script>
-    <script src="./attachments.js?v=20.2"></script>
-    <script src="./core.js?v=20.2"></script>
-    <script src="./file-actions.js?v=20.2"></script>
-    <script src="./jobs.js?v=20.2"></script>
-    <script src="./video.js?v=20.2"></script>
-    <script src="./studio.js?v=20.2"></script>
-    <script src="./screen.js?v=20.2"></script>
-    <script src="./workspace.js?v=20.2"></script>
+    <script src="./chat-navigation.js?v=20.3"></script>
+    <script src="./chat-render.js?v=20.3"></script>
+    <script src="./models.js?v=20.3"></script>
+    <script src="./office.js?v=20.3"></script>
+    <script src="./attachments.js?v=20.3"></script>
+    <script src="./core.js?v=20.3"></script>
+    <script src="./file-actions.js?v=20.3"></script>
+    <script src="./jobs.js?v=20.3"></script>
+    <script src="./video.js?v=20.3"></script>
+    <script src="./studio.js?v=20.3"></script>
+    <script src="./screen.js?v=20.3"></script>
+    <script src="./workspace.js?v=20.3"></script>
   </body>
 </html>

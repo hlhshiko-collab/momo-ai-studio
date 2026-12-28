@@ -7,29 +7,53 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 
-/** One transient, bounded frame. No file or media store access. */
+/** A single bounded capture. Pixel buffers and the encoded image never go to disk. */
 final class ReaderFrame {
-    static Point size(int w,int h){
-        float scale=Math.min(1f,1920f/Math.max(w,h));
-        return new Point(Math.max(2,Math.round(w*scale)&~1),Math.max(2,Math.round(h*scale)&~1));
+    private static final int MAX_EDGE=4096, MAX_PIXELS=5*1024*1024;
+    private static final int MAX_BYTES=4*1024*1024;
+    final byte[] bytes;
+    final String mime;
+    final int width,height;
+
+    private ReaderFrame(byte[] bytes,String mime,int width,int height){
+        this.bytes=bytes;
+        this.mime=mime;
+        this.width=width;
+        this.height=height;
     }
 
-    static byte[] encode(Image image) throws IOException {
+    String label(){
+        return width+"×"+height+" · "+("image/png".equals(mime)?"PNG":"JPEG");
+    }
+
+    static Point size(int w,int h,boolean hd){
+        if(w<1 || h<1)throw new IllegalArgumentException();
+        double scale=Math.min((hd?MAX_EDGE:1920)/(double)Math.max(w,h),
+                Math.sqrt(MAX_PIXELS/((double)w*h)));
+        // Preserve every pixel on ordinary phone screens, including odd-sized app windows.
+        if(scale>=1)return new Point(w,h);
+        return new Point(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)));
+    }
+
+    static ReaderFrame encode(Image image,boolean hd) throws IOException {
         Image.Plane plane=image.getPlanes()[0];
-        return jpeg(plane.getBuffer(),image.getWidth(),image.getHeight(),plane.getPixelStride(),plane.getRowStride());
+        return encode(plane.getBuffer(),image.getWidth(),image.getHeight(),
+                plane.getPixelStride(),plane.getRowStride(),hd);
     }
 
-    static byte[] jpeg(ByteBuffer source,int w,int h,int step,int stride) throws IOException {
-        if(w<1 || h<1 || w>1920 || h>1920 || step!=4 || stride<4*w ||
+    static ReaderFrame encode(ByteBuffer source,int w,int h,int step,int stride,boolean hd) throws IOException {
+        if(w<1 || h<1 || w>MAX_EDGE || h>MAX_EDGE || w*h>MAX_PIXELS || step!=4 || stride<4*w ||
                 (long)stride*(h-1)+4*w>source.remaining())throw new IOException();
         ByteBuffer data=source.slice();
-        // Blank protected apps can still have a status/navigation bar. Check the interior only.
+        // A page can have text just below the status bar and a white centre.
+        // Count light samples only in the interior so system bars alone cannot pass.
         int lo=255,hi=0,lit=0;
-        for(int y=h/8;y<h-h/8;y+=Math.max(1,h/100)){
-            for(int x=w/16;x<w-w/16;x+=Math.max(1,w/100)){
+        for(int y=h/20;y<h-h/20;y+=Math.max(1,h/240)){
+            boolean interior=y>=h/8 && y<h-h/8;
+            for(int x=w/16;x<w-w/16;x+=Math.max(1,w/180)){
                 int offset=y*stride+x*step;
                 int value=((data.get(offset)&255)*3+(data.get(offset+1)&255)*6+(data.get(offset+2)&255))/10;
-                if(value>25)lit++;
+                if(interior && value>25)lit++;
                 lo=Math.min(lo,value);
                 hi=Math.max(hi,value);
             }
@@ -50,9 +74,32 @@ final class ReaderFrame {
         try{
             map.copyPixelsFromBuffer(data);
             map.setHasAlpha(false);
-            ByteArrayOutputStream target=new ByteArrayOutputStream();
-            if(!map.compress(Bitmap.CompressFormat.JPEG,89,target))throw new IOException();
-            return target.toByteArray();
+            Buffer target=new Buffer();
+            // Only encode alternatives locally. Submit a single image, with its actual MIME type.
+            if(hd && target.fits(map,Bitmap.CompressFormat.PNG,100))
+                return new ReaderFrame(target.toByteArray(),"image/png",w,h);
+            if(target.fits(map,Bitmap.CompressFormat.JPEG,hd?96:92)
+                    || target.fits(map,Bitmap.CompressFormat.JPEG,88))
+                return new ReaderFrame(target.toByteArray(),"image/jpeg",w,h);
+            throw new IOException("Encoded frame too large");
         }finally{map.recycle();}
+    }
+
+    /** Drop excess bytes from noisy screens instead of buffering a full oversized PNG. */
+    private static final class Buffer extends ByteArrayOutputStream {
+        private boolean overflow;
+        @Override public void write(byte[] b,int off,int len){
+            if(overflow || len>MAX_BYTES-count){overflow=true;return;}
+            super.write(b,off,len);
+        }
+        @Override public void write(int b){
+            if(overflow || count>=MAX_BYTES){overflow=true;return;}
+            super.write(b);
+        }
+        boolean fits(Bitmap map,Bitmap.CompressFormat format,int quality){
+            reset();
+            overflow=false;
+            return map.compress(format,quality,this) && !overflow && size()>0;
+        }
     }
 }

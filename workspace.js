@@ -12,7 +12,7 @@
     weekday: 'long',
   }).format(new Date());
   if (native) {
-    $('hubVersion').textContent = '安卓体验版 · v20.2';
+    $('hubVersion').textContent = '安卓体验版 · v20.3';
     $('screenFrameStatus').textContent = '系统截图后点「分享 → AI Studio → 屏幕助手」，可先预览再提问。';
   }
 

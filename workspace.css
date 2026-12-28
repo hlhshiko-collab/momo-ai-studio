@@ -388,6 +388,32 @@ body.reading .app {
 #readerDisclosure {
   margin-top: 14px;
 }
+#readerQuality {
+  margin-top: 14px;
+}
+.reader-modes {
+  display: flex;
+  gap: 8px;
+}
+.reader-modes button {
+  flex: 1;
+  min-height: 42px;
+  font-size: 14px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 6px;
+  border-radius: 12px;
+}
+.reader-modes [aria-pressed='true'] {
+  background: var(--mint);
+  border-color: #96cbbb;
+  color: var(--accent);
+}
+.reader-modes [aria-pressed='true']::before {
+  content: '✓';
+  font-weight: 700;
+  margin-right: 6px;
+}
 #readerNotice:empty {
   display: none;
 }

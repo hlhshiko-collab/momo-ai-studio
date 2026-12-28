@@ -1,12 +1,16 @@
-# AI Studio · 创作工作台 v20.2
+# AI Studio · 创作工作台 v20.3
 
-[打开网页版](https://hlhshiko-collab.github.io/momo-ai-studio/) · [下载安卓体验版 APK](https://hlhshiko-collab.github.io/momo-ai-studio/AI-Studio-20.2.apk) · [APK 校验值](AI-Studio-20.2.apk.sha256) · [安卓构建说明](android/README.md)
+[打开网页版](https://hlhshiko-collab.github.io/momo-ai-studio/) · [下载安卓体验版 APK](https://hlhshiko-collab.github.io/momo-ai-studio/AI-Studio-20.3.apk) · [APK 校验值](AI-Studio-20.3.apk.sha256) · [安卓构建说明](android/README.md)
 
 手机底部可以切换对话、图片、视频、识屏和「我的」。左上角打开会话列表，电脑端保留常驻侧栏。网页版继续使用原地址，刷新时请保留网站数据。
 
-## 安卓 v20.2 · 悬浮识屏进度环
+## 安卓 v20.3 · 高清识屏与系统截屏
 
-已经安装本站 v20.0 或 v20.1 的用户直接安装上面的更新包即可。不要卸载原应用。只想手动选图时无需开启悬浮窗。
+已经安装本站 v20.0 至 v20.2 的用户可以直接覆盖安装。只想手动选图时无需开启悬浮窗。
+
+- 「高清优先」默认开启，普通手机屏幕保留原分辨率，优先发送无损 PNG。小窗上方显示本次图片的像素尺寸和格式。高清模式可能增加流量和模型用量。遇到渠道报错或网络较慢，可以结束本次识屏，选择「兼容模式」再开启。
+- AI Studio 允许系统截取自己的悬浮球和回答框。截图或录屏前请注意隐私。点球读屏时，小窗会先隐藏，避免把上次回答发给模型。不会更改系统或其他应用的截屏限制。
+- 回答会按照你的问题展开。需要辨认小字时，可以在「想了解什么？」里填「请按顺序读出标题和表格中的数字，不确定的地方标出来。」
 
 <img src="android/reader-progress.png" width="348" alt="悬浮球状态示意，从左到右依次为等待、正在回复、回答完成和出错" />
 

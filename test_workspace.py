@@ -13,7 +13,7 @@ from zipfile import ZipFile
 from playwright.sync_api import sync_playwright, expect
 import test_studio as t
 
-APK = t.ROOT / 'AI-Studio-20.2.apk'
+APK = t.ROOT / 'AI-Studio-20.3.apk'
 ORIGIN = 'https://appassets.androidplatform.net'
 TICKET = '/incoming/87654321-1234-1234-1234-123456789abc'
 check = t.check
@@ -109,9 +109,12 @@ def floating_reader(p):
     expect(q('#readerTab')).to_have_attribute('aria-pressed','true')
     expect(q('#manualScreen')).to_be_hidden()
     expect(q('#readerDownload')).to_be_hidden()
+    expect(q('#readerHD')).to_have_attribute('aria-pressed','true')
+    expect(q('#readerDisclosure')).to_contain_text('可被系统截屏')
     for w in (320,360,393,428,760):
         p.set_viewport_size({'width':w,'height':795})
         assert p.evaluate("document.body.scrollWidth<=innerWidth && $('readerAction').scrollWidth <= $('readerAction').clientWidth+1")
+        assert p.evaluate("['readerHD','readerCompact'].every(id => $(id).scrollWidth <= $(id).clientWidth+1)")
     p.set_viewport_size({'width':360,'height':780})
     q('#readerAction').click()
     expect(q('#settingsDetails')).to_be_visible()
@@ -127,7 +130,8 @@ def floating_reader(p):
     q('#readerAction').click()
     expect(q('#readerAction')).to_be_disabled()
     p.wait_for_function("()=>outgoing.includes('readerStart')")
-    assert p.evaluate("""()=>readerMsg.kind==='chat' && readerMsg.provider==='grsai' &&
+    expect(q('#readerCompact')).to_be_disabled()
+    assert p.evaluate("""()=>readerMsg.kind==='chat' && readerMsg.provider==='grsai' && readerMsg.hd===true &&
         readerMsg.question.includes('翻译') && readerMsg.model==='gpt-vision' &&
         readerMsg.url==='https://grsai.dakka.com.cn/v1/chat/completions' &&
         readerMsg.key==='only-on-device' && !JSON.stringify(readerMsg).includes('不外发草稿')""")
@@ -135,23 +139,34 @@ def floating_reader(p):
     expect(q('#readerNotice')).to_contain_text('已取消共享')
     expect(q('#readerAction')).to_be_enabled()
     check(p.evaluate("outgoing.filter(op=>op==='readerStart').length===1"),'取消授权可恢复，隔离聊天草稿与截图问题')
+    q('#readerCompact').click()
+    expect(q('#readerCompact')).to_have_attribute('aria-pressed','true')
+    expect(q('#readerQualityHint')).to_contain_text('JPEG')
+    assert p.evaluate("localStorage.getItem('studio_reader_quality')==='compact'")
     p.evaluate("""()=>{$('responseAPI').value='responses';providerConfig.profiles.grsai.node='global';}""")
     q('#readerAction').click()
     p.wait_for_function("()=>readerMsg.kind==='responses'")
-    assert p.evaluate("readerMsg.url==='https://grsaiapi.com/v1/responses'")
-    p.evaluate("""post({op:'readerState',state:'active',provider:'Grsai 全球',model:'gpt-vision',question:'翻译'})""")
+    assert p.evaluate("readerMsg.url==='https://grsaiapi.com/v1/responses' && readerMsg.hd===false")
+    p.evaluate("""post({op:'readerState',state:'active',provider:'Grsai 全球',model:'gpt-vision',question:'翻译',hd:false})""")
     expect(q('#readerAction')).to_have_text('结束悬浮识屏')
     expect(q('#screenInstructions')).to_be_hidden()
     expect(q('#readerSummary')).to_contain_text('Grsai 全球')
+    expect(q('#readerSummary')).to_contain_text('兼容模式')
+    expect(q('#readerQuality')).to_be_hidden()
     expect(q('#readerNotice')).to_contain_text('黄弧')
     expect(q('#readerHint')).to_contain_text('不会重复读屏')
     assert 'only-on-device' not in q('#screenWorkspace').inner_text()
     q('#manualTab').click()
     expect(q('#screenUploadBtn')).to_be_visible()
+    expect(q('#readerQuality')).to_be_hidden()
     q('#readerTab').click()
     q('#readerAction').click()
     p.wait_for_function("()=>outgoing.includes('readerStop')")
     p.evaluate("post({op:'readerState',state:'idle',message:'结束'})")
+    q('#readerHD').click()
+    expect(q('#readerHD')).to_have_attribute('aria-pressed','true')
+    check(p.evaluate("localStorage.getItem('studio_reader_quality')==='hd' && outgoing.filter(op=>op==='readerStart').length===2"),
+          '高清默认、切换兼容、画质本机记忆、手动截图隔离、未额外读屏')
     check('不外发草稿'==q('#prompt').input_value(),'全球节点 Responses、共享状态和停止，保留原对话草稿')
     p.evaluate("""()=>{$('apiMode').value='v1beta';$('manualModel').value='gemini-vision';syncStudio();}""")
     q('#readerAction').click()

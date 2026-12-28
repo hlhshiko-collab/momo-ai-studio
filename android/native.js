@@ -14,6 +14,19 @@
   // This file only runs in the bundled app. No page timers and no background WebView needed.
   let floating = true;
   let reader = { state: 'idle', message: '' };
+  let hd = true;
+  const readerModeKey = 'studio_reader_quality';
+  try {
+    hd = localStorage.getItem(readerModeKey) !== 'compact';
+  } catch {}
+  function chooseQuality(enabled) {
+    if (reader.state !== 'idle') return;
+    hd = enabled;
+    try {
+      localStorage.setItem(readerModeKey, hd ? 'hd' : 'compact');
+    } catch {}
+    refreshReader();
+  }
   function refreshReader() {
     if (!port) return;
     const active = reader.state === 'active';
@@ -27,14 +40,21 @@
     ['readerInfo', 'readerAction', 'readerHint'].forEach((key) => field(key, !floating));
     ['screenInstructions', 'visionModel'].forEach((key) => field(key, floating && active));
     field('readerDisclosure', !floating || active);
+    field('readerQuality', active);
+    id('readerHD').disabled = id('readerCompact').disabled = pending;
+    id('readerHD').setAttribute('aria-pressed', String(hd));
+    id('readerCompact').setAttribute('aria-pressed', String(!hd));
+    id('readerQualityHint').textContent = hd
+      ? '优先无损传图，可能增加流量和费用。'
+      : '改用较小的 JPEG，适合网络慢或高清请求失败时。';
     const provider =
       providerId() === 'momo' ? 'Momo' : grsaiOrigin().includes('dakka') ? 'Grsai 国内' : 'Grsai 全球';
     id('readerDisclosure').textContent =
-      '点取景图标会把一张截图和上面的问题发给 ' + provider + '，可能计费。请避开密码、支付和私人消息。';
+      '每次读屏向 ' + provider + ' 发送一张图和问题，可能计费。小窗回答可被系统截屏，请避开敏感内容。';
     id('readerTitle').textContent = active ? '悬浮识屏已开启' : '点一下，读懂当前画面';
     id('readerSummary').textContent = active
-      ? reader.provider + ' · ' + reader.model
-      : '切到其他应用，点悬浮球读屏。收起小窗后，圆环显示回复状态，球心显示已用秒数。';
+      ? reader.provider + ' · ' + reader.model + ' · ' + (reader.hd === false ? '兼容模式' : '高清优先')
+      : '切到其他应用，点悬浮球读屏。收起后可看进度和用时。';
     id('readerPrompt').hidden = !active;
     id('readerPrompt').textContent = active ? '本次问题 · ' + reader.question : '';
     id('readerInfo').dataset.state = id('readerAction').dataset.state = reader.state;
@@ -69,7 +89,7 @@
       status('悬浮识屏需要支持图片输入的对话模型。');
       return;
     }
-    const question = id('screenQuestion').value.trim() || '请简要讲解画面中的内容和重点。';
+    const question = id('screenQuestion').value.trim() || '请结合画面主体、关键细节和可读文字讲解重点。';
     if (question.length > 4000) {
       id('readerNotice').textContent = '请将问题缩短至 4000 字以内。';
       return;
@@ -84,7 +104,7 @@
       if (dest.protocol !== 'https:' || dest.username || dest.password || dest.hash) throw Error();
       reader = { state: 'starting', message: '请按提示允许显示悬浮窗和共享画面。' };
       refreshReader();
-      send({ op: 'readerStart', provider: providerId(), kind, url, model, key, question });
+      send({ op: 'readerStart', provider: providerId(), kind, url, model, key, question, hd });
     } catch {
       reader = { state: 'idle', message: '请检查 HTTPS 服务地址，并在应用中重试。' };
       refreshReader();
@@ -250,6 +270,8 @@
     id('readerTab').onclick = () => switchReader(true);
     id('manualTab').onclick = () => switchReader(false);
     id('readerAction').onclick = startReader;
+    id('readerHD').onclick = () => chooseQuality(true);
+    id('readerCompact').onclick = () => chooseQuality(false);
     id('screenUploadInput').addEventListener('change', () => switchReader(false));
     for (const name of ['apiKey', 'baseUrl', 'grsaiNode', 'activeProvider']) {
       id(name).addEventListener('change', () => {

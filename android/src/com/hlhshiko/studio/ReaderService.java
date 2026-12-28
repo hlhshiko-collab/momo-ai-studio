@@ -77,7 +77,7 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
         @Override public void onStop(){finish("系统已结束本次屏幕共享。");}
         @Override public void onCapturedContentResize(int width,int height){
             if(closed||width<1||height<1)return;
-            resize(ReaderFrame.size(width,height));
+            resize(ReaderFrame.size(width,height,config.hd));
         }
         @Override public void onCapturedContentVisibilityChanged(boolean isVisible){
             visible=isVisible;
@@ -148,7 +148,7 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
     private int dpi(){return getResources().getConfiguration().densityDpi;}
     private Point deviceSize(){
         Point p=ReaderOverlay.screenSize(windowContext.getSystemService(WindowManager.class));
-        return ReaderFrame.size(p.x,p.y);
+        return ReaderFrame.size(p.x,p.y,config.hd);
     }
     @Override public void onConfigurationChanged(Configuration c){
         super.onConfigurationChanged(c);
@@ -169,11 +169,12 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
         grabbing=true;
         int ticket=++sequence;
         startTime=SystemClock.elapsedRealtime();
-        overlay.hide(true);
+        overlay.preparing();
         // Wait for the overlay to leave composition before attaching a fresh, empty reader.
         main.postDelayed(()->attach(ticket),200);
         main.postDelayed(()->{
-            if(live(ticket) && grabbing)complete("未能取得画面，请确认共享的应用可见且允许截屏。",false);
+            if(live(ticket) && grabbing && frames!=null)
+                complete("未能取得画面，请确认共享的应用可见且允许截屏。",false);
         },5500);
     }
     private boolean live(int ticket){return !closed && ticket==sequence;}
@@ -197,28 +198,33 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
         try{frame=source.acquireLatestImage();}
         catch(RuntimeException e){complete("读取画面失败，请重新点按。",false);return;}
         if(frame==null)return;
-        // Disconnect immediately. The worker owns this one Image and its reader during JPEG conversion.
+        // Disconnect immediately. The worker owns this one Image and its reader during encoding.
         frames=null;
         source.setOnImageAvailableListener(null,null);
         try{display.setSurface(null);}catch(RuntimeException e){frame.close();source.close();stop();return;}
+        final boolean hd=config.hd;
+        main.postDelayed(()->{
+            if(live(ticket) && grabbing)complete("处理画面超时，请尝试兼容模式。",false);
+        },12000);
         worker.execute(()->{
             try(Image ignored=frame){
-                byte[] jpeg=ReaderFrame.encode(frame);
-                main.post(()->submit(ticket,jpeg));
+                ReaderFrame picture=ReaderFrame.encode(frame,hd);
+                main.post(()->submit(ticket,picture));
             }catch(Exception | OutOfMemoryError e){
-                main.post(()->{if(live(ticket))complete("画面处理失败，请关闭其他大应用后再试。",false);});
+                main.post(()->{if(live(ticket))complete("画面处理失败，请释放内存或改用兼容模式。",false);});
             }finally{source.close();}
         });
     }
-    private void submit(int ticket,byte[] jpeg){
+    private void submit(int ticket,ReaderFrame picture){
         if(!live(ticket)||!grabbing)return;
         if(inStudio||!permitted()){stop();return;}
-        if(jpeg==null){
+        if(!visible){complete("共享的应用已不可见，本次画面没有发送。",false);return;}
+        if(picture==null){
             complete("画面为空或受保护，没有发送。请在允许截图的页面使用。",false);
             return;
         }
         grabbing=false;
-        overlay.loading(startTime);
+        overlay.loading(startTime,picture.label());
         overlay.hide(false);
         VisionCall request=call=new VisionCall(config);
         main.postDelayed(()->{
@@ -226,7 +232,7 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
         },120000);
         worker.execute(()->{
             try{
-                String result=request.run(jpeg,part->main.post(()->{if(live(ticket))overlay.partial(part);}));
+                String result=request.run(picture,part->main.post(()->{if(live(ticket))overlay.partial(part);}));
                 main.post(()->{if(live(ticket) && result!=null)complete(result,true);});
             }catch(VisionCall.Failure e){
                 main.post(()->{if(live(ticket))complete(e.getMessage(),false);});

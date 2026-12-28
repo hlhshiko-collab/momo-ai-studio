@@ -28,7 +28,7 @@ final class ReaderOverlay {
     private final FrameLayout root;
     private final LinearLayout card;
     private final ReaderBubble bubble;
-    private final TextView heading, text, copy, read;
+    private final TextView heading, text, copy, read, frameInfo;
     private final ScrollView scroll;
     private final int slop;
     private boolean attached, expanded, right=true, hidden;
@@ -42,9 +42,11 @@ final class ReaderOverlay {
         this.actions=actions;
         windows=ctx.getSystemService(WindowManager.class);
         slop=ViewConfiguration.get(ctx).getScaledTouchSlop();
+        // Allow normal system screenshots of our own window. ReaderService separately
+        // hides it before a user-requested capture, so it never needs a secure surface.
         params=new WindowManager.LayoutParams(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL|
-                WindowManager.LayoutParams.FLAG_SECURE,PixelFormat.TRANSLUCENT);
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                PixelFormat.TRANSLUCENT);
         params.gravity=Gravity.TOP|Gravity.LEFT;
         params.setTitle("AI Studio · 悬浮识屏");
         root=new FrameLayout(ctx);
@@ -74,10 +76,17 @@ final class ReaderOverlay {
         drag(heading,false);
         top.addView(button("收起",GREEN,Color.WHITE,()->expand(false)),dp(62),-1);
         card.addView(top,-1,dp(44));
+        LinearLayout metadata=new LinearLayout(ctx);
+        metadata.setGravity(Gravity.CENTER_VERTICAL);
         TextView source=label(config.provider+"  ·  "+config.model,12,GRAY,false);
         source.setSingleLine();
         source.setEllipsize(TextUtils.TruncateAt.END);
-        card.addView(source,-1,dp(23));
+        metadata.addView(source,new LinearLayout.LayoutParams(0,-1,1));
+        frameInfo=label("",11,GREEN,false);
+        frameInfo.setPadding(dp(6),0,0,0);
+        frameInfo.setSingleLine();
+        metadata.addView(frameInfo,-2,-1);
+        card.addView(metadata,-1,dp(23));
         scroll=new ScrollView(ctx);
         scroll.setVerticalScrollBarEnabled(true);
         scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
@@ -215,11 +224,16 @@ final class ReaderOverlay {
         if(state)bubble.show(bubble.phase().opened());
         expanded=state;layout();
     }
-    void loading(long startTime){
+    void preparing(){
+        hide(true);
+        frameInfo.setText("");
+    }
+    void loading(long startTime,String imageLabel){
         bubble.begin(startTime);
+        frameInfo.setText(imageLabel);
         answer="";
         heading.setText("等待模型回复…");
-        text.setText("收起后，悬浮球会显示进度和已用秒数。点圆环可以回来查看。");
+        text.setText("正在发送本次画面。收起后可看进度和用时，点圆环查看回答。");
         copy.setText("复制");copy.setEnabled(false);copy.setAlpha(.5f);
         read.setText("取消");
         scroll.scrollTo(0,0);
