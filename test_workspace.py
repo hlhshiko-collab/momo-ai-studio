@@ -13,7 +13,7 @@ from zipfile import ZipFile
 from playwright.sync_api import sync_playwright, expect
 import test_studio as t
 
-APK = t.ROOT / 'AI-Studio-20.1.apk'
+APK = t.ROOT / 'AI-Studio-20.2.apk'
 ORIGIN = 'https://appassets.androidplatform.net'
 TICKET = '/incoming/87654321-1234-1234-1234-123456789abc'
 check = t.check
@@ -143,6 +143,8 @@ def floating_reader(p):
     expect(q('#readerAction')).to_have_text('结束悬浮识屏')
     expect(q('#screenInstructions')).to_be_hidden()
     expect(q('#readerSummary')).to_contain_text('Grsai 全球')
+    expect(q('#readerNotice')).to_contain_text('黄弧')
+    expect(q('#readerHint')).to_contain_text('不会重复读屏')
     assert 'only-on-device' not in q('#screenWorkspace').inner_text()
     q('#manualTab').click()
     expect(q('#screenUploadBtn')).to_be_visible()

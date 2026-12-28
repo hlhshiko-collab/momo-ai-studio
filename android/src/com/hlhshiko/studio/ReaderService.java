@@ -97,7 +97,7 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
         Notification.Builder builder=new Notification.Builder(this,CHANNEL)
                 .setSmallIcon(R.drawable.reader).setOngoing(true).setOnlyAlertOnce(true)
                 .setContentTitle("AI Studio · 悬浮识屏已开启")
-                .setContentText("点悬浮球发送一帧，长按查看回答或结束")
+                .setContentText("点取景图标读屏，点圆环看回答，长按可结束")
                 .setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE)
                 .addAction(new Notification.Action.Builder(null,"结束共享",stop).build());
         if(Build.VERSION.SDK_INT>=31)builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
@@ -133,7 +133,7 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
             overlay=new ReaderOverlay(windowContext,config,this);
             current=this;
             overlay.hide(inStudio);
-            ReaderAccess.changed("切到要看的应用，点悬浮球读取。长按可查看上次回答或结束。");
+            ReaderAccess.changed("切到目标应用，点取景图标读屏。收起后黄弧表示等待，绿弧表示回复中，点圆环可查看。");
         }catch(RuntimeException e){
             String reason="未能开启，请检查悬浮窗和屏幕共享权限。";
             finish(reason);
@@ -218,7 +218,7 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
             return;
         }
         grabbing=false;
-        overlay.loading();
+        overlay.loading(startTime);
         overlay.hide(false);
         VisionCall request=call=new VisionCall(config);
         main.postDelayed(()->{

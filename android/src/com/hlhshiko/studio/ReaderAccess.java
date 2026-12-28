@@ -81,7 +81,7 @@ final class ReaderAccess {
             state("请按系统提示授权。");
             if(pending.customHost()){
                 new AlertDialog.Builder(owner).setTitle("确认识屏服务地址")
-                    .setMessage("点悬浮球会把当前画面、问题和 API Key 发送到你填写的服务地址。\n\n"+
+                    .setMessage("点取景图标读屏会把当前画面、问题和 API Key 发送到你填写的服务地址。\n\n"+
                         pending.url.getAuthority()+"\n\n请确认你信任这个地址。")
                     .setPositiveButton("继续",(d,i)->begin())
                     .setNegativeButton("取消",(d,i)->fail("已取消开启。"))

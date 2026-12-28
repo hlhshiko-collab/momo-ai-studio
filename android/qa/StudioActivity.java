@@ -49,8 +49,16 @@ public final class StudioActivity extends Activity {
                 String value="模拟回答 "+calls+" · "+image.getWidth()+" × "+image.getHeight();
                 image.recycle();
                 Log.i(TAG,"JPEG accepted #"+calls);
-                String event="data: {\"choices\":[{\"delta\":{\"content\":\""+value+"\"}}]}\n\ndata: [DONE]\n\n";
-                return new ByteArrayInputStream(event.getBytes("UTF-8"));
+                // Leave time to collapse the card during both phases of a local reply.
+                Thread.sleep(3000);
+                String event="data: {\"choices\":[{\"delta\":{\"content\":\""+value+"\"}}]}\n\n";
+                InputStream end=new ByteArrayInputStream("data: [DONE]\n\n".getBytes("UTF-8")){
+                    @Override public int read(byte[] out,int off,int len){
+                        if(pos==0)android.os.SystemClock.sleep(3000);
+                        return super.read(out,off,len);
+                    }
+                };
+                return new SequenceInputStream(new ByteArrayInputStream(event.getBytes("UTF-8")),end);
             }catch(Exception ex){throw new IOException();}
         }
     }

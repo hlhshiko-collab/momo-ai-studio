@@ -27,11 +27,11 @@ final class ReaderOverlay {
     private final WindowManager.LayoutParams params;
     private final FrameLayout root;
     private final LinearLayout card;
-    private final ImageButton bubble;
+    private final ReaderBubble bubble;
     private final TextView heading, text, copy, read;
     private final ScrollView scroll;
     private final int slop;
-    private boolean attached, expanded, busy, right=true, hidden;
+    private boolean attached, expanded, right=true, hidden;
     private int w,h;
     private float anchor=.51f;
     private String answer="";
@@ -50,13 +50,12 @@ final class ReaderOverlay {
         root=new FrameLayout(ctx);
         root.setElevation(dp(6));
         root.setFilterTouchesWhenObscured(true);
-        bubble=new ImageButton(ctx);
+        bubble=new ReaderBubble(ctx);
         bubble.setImageResource(R.drawable.reader);
         bubble.setScaleType(ImageView.ScaleType.CENTER);
         bubble.setPadding(0,0,0,0);
         bubble.setBackground(rounded(GREEN,27));
-        bubble.setContentDescription("点按读取当前屏幕，长按查看回答或结束");
-        bubble.setOnClickListener(v->{if(busy)expand(true);else actions.capture();});
+        bubble.setOnClickListener(v->{if(bubble.phase().tapToRead())actions.capture();else expand(true);});
         bubble.setOnLongClickListener(v->{expand(true);return true;});
         drag(bubble,true);
         root.addView(bubble, new FrameLayout.LayoutParams(-1,-1));
@@ -96,10 +95,10 @@ final class ReaderOverlay {
         LinearLayout.LayoutParams mid=new LinearLayout.LayoutParams(0,-1,1);
         mid.setMargins(dp(7),0,dp(7),0);
         bottom.addView(copy,mid);
-        read=button("读取画面",Color.WHITE,GREEN,()->{if(busy)actions.cancel();else actions.capture();});
+        read=button("读取画面",Color.WHITE,GREEN,()->{if(bubble.phase().busy())actions.cancel();else actions.capture();});
         bottom.addView(read,new LinearLayout.LayoutParams(0,-1,1.5f));
         card.addView(bottom,-1,dp(44));
-        help="本次问题\n"+config.question+"\n\n点一次悬浮球会把一张画面和问题发给上方服务商。请避开密码、支付和私人消息。";
+        help="本次问题\n"+config.question+"\n\n点取景图标发送一张画面。收起后，黄弧表示等待，绿弧表示正在回复。点圆环查看，不会重复发送。请避开密码、支付和私人消息。";
         text.setText(help);
         copy.setEnabled(false);
         copy.setAlpha(.5f);
@@ -213,31 +212,35 @@ final class ReaderOverlay {
         root.setVisibility(hidden?View.INVISIBLE:View.VISIBLE);
     }
     private void expand(boolean state){
+        if(state)bubble.show(bubble.phase().opened());
         expanded=state;layout();
     }
-    void loading(){
-        busy=true;answer="";
-        heading.setText("正在解读…");
-        text.setText("正在等待模型回复，收起小窗后也可以继续。");
+    void loading(long startTime){
+        bubble.begin(startTime);
+        answer="";
+        heading.setText("等待模型回复…");
+        text.setText("收起后，悬浮球会显示进度和已用秒数。点圆环可以回来查看。");
         copy.setText("复制");copy.setEnabled(false);copy.setAlpha(.5f);
         read.setText("取消");
         scroll.scrollTo(0,0);
-        bubble.setBackground(rounded(0xff496d63,27));
         expand(true);
     }
     void partial(String content){
-        if(busy)text.setText(content);
+        if(!bubble.phase().busy() || content.isEmpty())return;
+        if(bubble.phase()==ReaderProgress.WAITING){
+            bubble.show(ReaderProgress.REPLYING);
+            heading.setText("正在回复…");
+        }
+        text.setText(content);
     }
     void complete(String content,boolean success,long seconds){
-        boolean reveal=!busy || expanded;
-        busy=false;
+        bubble.show(bubble.phase().finished(success,expanded));
         heading.setText(success?"识屏回答 · "+seconds+" 秒":"识屏提示");
         answer=success?content:"";
         text.setText(content);
         copy.setEnabled(success);copy.setAlpha(success?1:.5f);
         read.setText("再读一次");
-        bubble.setBackground(rounded(GREEN,27));
-        if(reveal)expand(true);
+        if(!expanded && bubble.phase()==ReaderProgress.IDLE)expand(true);
         if(!success)scroll.scrollTo(0,0);
     }
     void close(){

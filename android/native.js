@@ -30,18 +30,18 @@
     const provider =
       providerId() === 'momo' ? 'Momo' : grsaiOrigin().includes('dakka') ? 'Grsai 国内' : 'Grsai 全球';
     id('readerDisclosure').textContent =
-      '每次点球会把一张截图和上面的问题发给 ' + provider + '，可能计费。请避开密码、支付和私人消息。';
+      '点取景图标会把一张截图和上面的问题发给 ' + provider + '，可能计费。请避开密码、支付和私人消息。';
     id('readerTitle').textContent = active ? '悬浮识屏已开启' : '点一下，读懂当前画面';
     id('readerSummary').textContent = active
       ? reader.provider + ' · ' + reader.model
-      : '切到其他应用，轻点悬浮球看回答。拖动可换边，长按查看上次回答或结束。';
+      : '切到其他应用，点悬浮球读屏。收起小窗后，圆环显示回复状态，球心显示已用秒数。';
     id('readerPrompt').hidden = !active;
     id('readerPrompt').textContent = active ? '本次问题 · ' + reader.question : '';
     id('readerInfo').dataset.state = id('readerAction').dataset.state = reader.state;
     id('readerNotice').textContent =
-      reader.message || (active ? '悬浮球只在离开工作台后显示。点一次读取一帧，长按查看回答或结束。' : '');
+      reader.message || (active ? '切到目标应用，点取景图标读屏。黄弧表示等待，绿弧表示回复中。' : '');
     id('readerHint').textContent = active
-      ? '如需更换模型或问题，请结束后重新开启。锁屏或系统停止共享也会结束本次识屏。'
+      ? '✓ 已完成，! 未完成。点圆环查看详情，不会重复读屏。拖动可换边，长按可查看上次回答或结束。锁屏或停止共享会结束本次识屏。'
       : '请允许悬浮窗，再按提示授权。可选时建议只共享目标应用。锁屏即结束，不保存截图，不录音。';
     id('readerAction').disabled = pending;
     id('readerAction').textContent = active ? '结束悬浮识屏' : pending ? '等待授权…' : '开启悬浮球';

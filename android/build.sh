@@ -39,7 +39,7 @@ w=pathlib.Path(sys.argv[1])
 with zipfile.ZipFile(w/'unsigned.apk','a') as z:z.write(w/'dex/classes.dex','classes.dex',compress_type=zipfile.ZIP_DEFLATED)
 PY
 "$build/zipalign" -f -p 4 "$work/unsigned.apk" "$work/aligned.apk"
-name=AI-Studio-20.1.apk
+name=AI-Studio-20.2.apk
 "$build/apksigner" sign --ks "$STUDIO_KEYSTORE" --ks-pass "file:$STUDIO_PASSWORD_FILE" --v4-signing-enabled false --out "$work/$name" "$work/aligned.apk"
 "$build/apksigner" verify --verbose --print-certs "$work/$name"
 "$build/zipalign" -c 4 "$work/$name"

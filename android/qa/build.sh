@@ -7,6 +7,8 @@ platform="$ANDROID_HOME/platforms/android-36/android.jar"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work"/{classes,dex}
+java com.sun.tools.javac.Main -encoding UTF-8 -d "$work/tests" android/src/com/hlhshiko/studio/ReaderProgress.java android/qa/ReaderProgressTest.java
+java -cp "$work/tests" com.hlhshiko.studio.ReaderProgressTest
 sed -e '/permission.INTERNET/d' -e 's|android:label="@string/app"|android:label="Reader QA"|' android/AndroidManifest.xml > "$work/AndroidManifest.xml"
 "$build/aapt2" compile --dir android/res -o "$work/res.zip"
 "$build/aapt2" link -I "$platform" --manifest "$work/AndroidManifest.xml" --rename-manifest-package com.hlhshiko.studio.readercheck --java "$work/generated" -o "$work/check.apk" "$work/res.zip"

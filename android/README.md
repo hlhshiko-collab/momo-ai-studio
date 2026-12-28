@@ -11,7 +11,7 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 export STUDIO_KEYSTORE="$HOME/.private/studio.p12"
 export STUDIO_PASSWORD_FILE="$HOME/.private/studio-password"
 bash android/build.sh
-sha256sum -c AI-Studio-20.1.apk.sha256
+sha256sum -c AI-Studio-20.2.apk.sha256
 ```
 
 构建会重新生成 APK 和校验文件。自签名构建与已发布体验版的签名不同，请在独立模拟器中测试。更新已安装版本时需要沿用原签名并递增 AndroidManifest.xml 中的 versionCode。不要把签名库、签名密码或服务商密钥放进仓库。
@@ -30,6 +30,7 @@ sha256sum -c AI-Studio-20.1.apk.sha256
 - 识屏会话在进程内持有所选节点、模型、问题与 Key。只允许 HTTPS，拒绝重定向，自定义 Momo 地址另行确认。凭证和投影令牌不序列化到服务启动参数，不从磁盘恢复授权。会话不含其他对话、草稿和附件。
 - 每个会话只有一个虚拟显示。空闲时不挂接输出。用户点按时暂时收起自己的小窗，接收一帧后立即断开输出，长边最多 1920 像素。对明显空白画面给出提示。系统受保护的内容仍可能显示为局部黑块，不能依赖空白检测来遮盖隐私。
 - 兼容聊天、Responses 和 Gemini 视觉对话协议，回答以纯文本显示。无自动重试，无小窗历史入库。不可依赖取消来撤回已发送的数据。锁屏、撤销投影、手动停止、移除任务时结束，服务不自动重启。
+- 收起回答时，悬浮球黄弧表示等待，绿弧表示收到了流式正文。中心秒数从这次点按开始计算。完成后显示对勾，出错显示感叹号。圆环上的轻点只展开已有内容，看到取景图标后轻点才开始下一次识屏。球不可见时停止刷新。
 - 只在允许共享的页面测试。可在应用的「识屏 → 手动截图」中改为选图预览。桌面端浏览器共享流程独立。
 
 ## 发布检查
@@ -45,4 +46,4 @@ adb shell am start -n com.hlhshiko.studio.readercheck/com.hlhshiko.studio.Studio
 adb logcat -s ReaderQA
 ```
 
-点 Test reader，确认系统授权后切到无隐私的测试画面。检查拖动、长按和收起不会发请求，每次轻点只出现一次 JPEG accepted。再次读取、旋转、更改共享范围和锁屏后检查状态与资源释放。这个测试包只用于验证原生路径，不测试网络或实际模型。
+构建测试包会先在 JVM 上检查圆环各阶段的点按行为。点 Test reader，确认系统授权后切到无隐私的测试画面。点取景图标后立即收起，观察约 3 秒黄弧、3 秒绿弧，再出现对勾。点对勾展开，日志仍应只有一条 JPEG accepted。检查拖动、长按和收起也不会发请求。再次读取、取消、旋转、更改共享范围和锁屏后检查状态与资源释放。测试包不访问网络或实际模型。
