@@ -12,10 +12,10 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg?v=19" type="image/svg+xml" />
     <title>AI Studio · 创作工作台</title>
-    <link rel="stylesheet" href="./chat-render.css?v=20.3" />
-    <link rel="stylesheet" href="./chat-navigation.css?v=20.3" />
-    <link rel="stylesheet" href="./studio.css?v=20.3" />
-    <link rel="stylesheet" href="./workspace.css?v=20.3" />
+    <link rel="stylesheet" href="./chat-render.css?v=20.4" />
+    <link rel="stylesheet" href="./chat-navigation.css?v=20.4" />
+    <link rel="stylesheet" href="./studio.css?v=20.4" />
+    <link rel="stylesheet" href="./workspace.css?v=20.4" />
   </head>
   <body>
     <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -353,7 +353,7 @@
     <div class="session-backdrop" id="sessionBackdrop"></div>
     <aside id="sessionDrawer" aria-label="会话与资料管理">
       <div class="rail-head">
-        <span class="brand"><img src="./icon.svg?v=19" alt="" />AI Studio</span><small>v20.3</small>
+        <span class="brand"><img src="./icon.svg?v=19" alt="" />AI Studio</span><small>v20.4</small>
         <button class="plain mobile" id="sessionCloseBtn" aria-label="关闭侧栏">
           <svg class="ico" aria-hidden="true"><use href="#i-x" /></svg>
         </button>
@@ -391,7 +391,7 @@
       </div>
       <div class="rail-foot">
         <button class="web-only" data-install>
-          <svg class="ico" aria-hidden="true"><use href="#i-smartphone" /></svg> 安卓体验版
+          <svg class="ico" aria-hidden="true"><use href="#i-smartphone" /></svg> 安卓识屏版
         </button>
         <button data-settings="data">
           <svg class="ico" aria-hidden="true"><use href="#i-folder-clock" /></svg> 资料与备份</button
@@ -790,8 +790,9 @@
               </div>
             </div>
             <div id="readerQuality">
-              <div class="reader-modes" role="group" aria-label="悬浮识屏画质">
-                <button type="button" id="readerHD" aria-pressed="true">高清优先</button>
+              <div class="reader-modes" role="group" aria-label="悬浮识屏模式">
+                <button type="button" id="readerHD" aria-pressed="true">图文增强</button>
+                <button type="button" id="readerLocal" aria-pressed="false">本机识字</button>
                 <button type="button" id="readerCompact" aria-pressed="false">兼容模式</button>
               </div>
               <p id="readerQualityHint" aria-live="polite"></p>
@@ -1204,7 +1205,7 @@
       <div class="settings-content">
         <div class="hub-badge">
           <img src="./icon.svg?v=19" alt="" />
-          <div><strong>AI Studio</strong><small id="hubVersion">网页版 · v20.3</small></div>
+          <div><strong>AI Studio</strong><small id="hubVersion">网页版 · v20.4</small></div>
           <button class="secondary web-only" data-install>下载应用</button
           ><a class="native-only" href="https://hlhshiko-collab.github.io/momo-ai-studio/" rel="noopener"
             >网页版 ↗</a
@@ -1259,14 +1260,14 @@
       <div class="settings-content">
         <div class="build-info web-only">
           <img src="./icon.svg?v=19" alt="" />
-          <div><strong>AI Studio 安卓体验版</strong><small>v20.3 · Android 8.0 及以上</small></div>
-          <a class="install-link" href="./AI-Studio-20.3.apk" download="AI-Studio-20.3.apk"
+          <div><strong>AI Studio 识屏版</strong><small>v20.4 · Android 8.0+ · ARM / x86-64</small></div>
+          <a class="install-link" href="./AI-Studio-Reader-20.4.apk" download="AI-Studio-Reader-20.4.apk"
             ><svg class="ico" aria-hidden="true"><use href="#i-arrow-down-to-line" /></svg>下载 APK</a
           >
         </div>
         <p class="hint web-only">
-          安卓应用「识屏 → 悬浮识屏」新增高清识屏，支持系统截取小窗回答。网页版保留手动截图。建议使用新版 Android
-          System WebView。
+          识屏版可与原版并排安装，请保留原应用。选「本机识字」无需密钥，选「图文增强」请在新应用里填写 Key。
+          <a href="./AI-Studio-20.3.apk" download>下载原版 v20.3</a>
         </p>
         <h3>迁移会话和设置</h3>
         <ol class="transfer-steps">
@@ -1339,17 +1340,17 @@
       </div>
     </dialog>
     <script src="./lightbox-zoom.js"></script>
-    <script src="./chat-navigation.js?v=20.3"></script>
-    <script src="./chat-render.js?v=20.3"></script>
-    <script src="./models.js?v=20.3"></script>
-    <script src="./office.js?v=20.3"></script>
-    <script src="./attachments.js?v=20.3"></script>
-    <script src="./core.js?v=20.3"></script>
-    <script src="./file-actions.js?v=20.3"></script>
-    <script src="./jobs.js?v=20.3"></script>
-    <script src="./video.js?v=20.3"></script>
-    <script src="./studio.js?v=20.3"></script>
-    <script src="./screen.js?v=20.3"></script>
-    <script src="./workspace.js?v=20.3"></script>
+    <script src="./chat-navigation.js?v=20.4"></script>
+    <script src="./chat-render.js?v=20.4"></script>
+    <script src="./models.js?v=20.4"></script>
+    <script src="./office.js?v=20.4"></script>
+    <script src="./attachments.js?v=20.4"></script>
+    <script src="./core.js?v=20.4"></script>
+    <script src="./file-actions.js?v=20.4"></script>
+    <script src="./jobs.js?v=20.4"></script>
+    <script src="./video.js?v=20.4"></script>
+    <script src="./studio.js?v=20.4"></script>
+    <script src="./screen.js?v=20.4"></script>
+    <script src="./workspace.js?v=20.4"></script>
   </body>
 </html>

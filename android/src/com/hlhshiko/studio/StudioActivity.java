@@ -312,7 +312,7 @@ public final class StudioActivity extends Activity {
         Intent i=waiting;waiting=null;
         String action=i.getAction();
         if(action==null)return;
-        if(action.matches("com\\.hlhshiko\\.studio\\.(chat|image|video|screen)")){
+        if(action.matches(java.util.regex.Pattern.quote(getPackageName())+"\\.(chat|image|video|screen)")){
             signal("open",action.substring(action.lastIndexOf('.')+1));return;
         }
         if(!Intent.ACTION_SEND.equals(action)&&!Intent.ACTION_SEND_MULTIPLE.equals(action))return;

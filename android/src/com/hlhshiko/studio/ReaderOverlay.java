@@ -28,17 +28,22 @@ final class ReaderOverlay {
     private final FrameLayout root;
     private final LinearLayout card;
     private final ReaderBubble bubble;
-    private final TextView heading, text, copy, read, frameInfo;
+    private final TextView heading, text, copy, read, frameInfo, toggle;
     private final ScrollView scroll;
     private final int slop;
     private boolean attached, expanded, right=true, hidden;
     private int w,h;
     private float anchor=.51f;
-    private String answer="";
-    private final String help;
+    private String answer="",original="",title="",message="";
+    private boolean showingOriginal;
+    private final boolean localOnly,enhanced;
+    private int originalY,answerY;
+    private final Runnable resetCopy=this::updateCopy;
 
     ReaderOverlay(Context context,VisionCall.Config config,Actions actions){
         this.ctx=context;
+        localOnly=config.localOnly;
+        enhanced=config.hd;
         this.actions=actions;
         windows=ctx.getSystemService(WindowManager.class);
         slop=ViewConfiguration.get(ctx).getScaledTouchSlop();
@@ -74,7 +79,10 @@ final class ReaderOverlay {
         heading.setEllipsize(TextUtils.TruncateAt.END);
         top.addView(heading,new LinearLayout.LayoutParams(0,-1,1));
         drag(heading,false);
-        top.addView(button("收起",GREEN,Color.WHITE,()->expand(false)),dp(62),-1);
+        toggle=button("查看原文",GREEN,Color.WHITE,this::switchText);
+        toggle.setVisibility(View.GONE);
+        top.addView(toggle,dp(78),-1);
+        top.addView(button("收起",GREEN,Color.WHITE,()->expand(false)),dp(52),-1);
         card.addView(top,-1,dp(44));
         LinearLayout metadata=new LinearLayout(ctx);
         metadata.setGravity(Gravity.CENTER_VERTICAL);
@@ -107,7 +115,8 @@ final class ReaderOverlay {
         read=button("读取画面",Color.WHITE,GREEN,()->{if(bubble.phase().busy())actions.cancel();else actions.capture();});
         bottom.addView(read,new LinearLayout.LayoutParams(0,-1,1.5f));
         card.addView(bottom,-1,dp(44));
-        help="本次问题\n"+config.question+"\n\n点取景图标发送一张画面。收起后，黄弧表示等待，绿弧表示正在回复。点圆环查看，不会重复发送。请避开密码、支付和私人消息。";
+        String help=localOnly?"本机识字\n\n点取景图标提取当前画面的简体中文。不上传，不保存截图。请核对可能的错字。":
+                "本次问题\n"+config.question+"\n\n点取景图标发送一张画面，图文增强会附带识别文字。收起后，黄弧表示等待，绿弧表示正在回复。点圆环查看，不会重复发送。请避开密码、支付和私人消息。";
         text.setText(help);
         copy.setEnabled(false);
         copy.setAlpha(.5f);
@@ -134,12 +143,31 @@ final class ReaderOverlay {
         b.setOnClickListener(v->click.run());
         return b;
     }
+    private void updateCopy(){
+        boolean enabled=showingOriginal || !answer.isEmpty();
+        copy.setEnabled(enabled);
+        copy.setAlpha(enabled?1:.5f);
+        copy.setText(showingOriginal?"复制原文":"复制");
+    }
+    private void switchText(){
+        if(original.isEmpty())return;
+        if(showingOriginal)originalY=scroll.getScrollY();else answerY=scroll.getScrollY();
+        showingOriginal=!showingOriginal;
+        toggle.setText(showingOriginal?"查看回答":"查看原文");
+        heading.setText(showingOriginal?"本机识字 · 请核对":title);
+        text.setText(showingOriginal?original:message);
+        copy.removeCallbacks(resetCopy);
+        updateCopy();
+        scroll.post(()->scroll.scrollTo(0,showingOriginal?originalY:answerY));
+    }
     private void copy(){
-        if(answer.isEmpty())return;
+        String value=showingOriginal?original:answer;
+        if(value.isEmpty())return;
         try{
-            ctx.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("AI Studio",answer));
+            ctx.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("AI Studio",value));
             copy.setText("已复制");
-            copy.postDelayed(()->copy.setText("复制"),1400);
+            copy.removeCallbacks(resetCopy);
+            copy.postDelayed(resetCopy,1400);
         }catch(RuntimeException e){Toast.makeText(ctx,"无法写入剪贴板",Toast.LENGTH_SHORT).show();}
     }
     private void drag(View handle,boolean ball){
@@ -227,39 +255,59 @@ final class ReaderOverlay {
     void preparing(){
         hide(true);
         frameInfo.setText("");
+        answer=message=original=title="";
+        showingOriginal=false;
+        originalY=answerY=0;
+        toggle.setVisibility(View.GONE);
+        toggle.setText("查看原文");
+        copy.removeCallbacks(resetCopy);
+        updateCopy();
+        text.setText("");
+        scroll.scrollTo(0,0);
+    }
+    private void showAnswer(String label,String content){
+        title=label;
+        message=content;
+        if(!showingOriginal){
+            heading.setText(title);
+            text.setText(message);
+        }
     }
     void loading(long startTime,String imageLabel){
         bubble.begin(startTime);
         frameInfo.setText(imageLabel);
-        answer="";
-        heading.setText("等待模型回复…");
-        text.setText("正在发送本次画面。收起后可看进度和用时，点圆环查看回答。");
-        copy.setText("复制");copy.setEnabled(false);copy.setAlpha(.5f);
+        if(enhanced)showAnswer("本机识字中…",localOnly?"正在手机上识别文字，画面不会上传。":
+                "正在提取小字，随后将图片和识别文字一同发送。现在取消不会发出请求。");
         read.setText("取消");
-        scroll.scrollTo(0,0);
         expand(true);
+    }
+    void sending(String reference){
+        original=reference==null?"":reference;
+        toggle.setVisibility(original.isEmpty()?View.GONE:View.VISIBLE);
+        String info=!enhanced?"正在发送本次画面。":!original.isEmpty()?"已提取 "+original.length()+" 字，可点「查看原文」核对。":
+                reference==null?"本机识字未完成，已改用图片提问。":"未识别到清晰文字，已改用图片提问。";
+        showAnswer("等待模型回复…",info+"收起后可看进度和用时。");
     }
     void partial(String content){
         if(!bubble.phase().busy() || content.isEmpty())return;
-        if(bubble.phase()==ReaderProgress.WAITING){
-            bubble.show(ReaderProgress.REPLYING);
-            heading.setText("正在回复…");
-        }
-        text.setText(content);
+        if(bubble.phase()==ReaderProgress.WAITING)bubble.show(ReaderProgress.REPLYING);
+        showAnswer("正在回复…",content);
     }
     void complete(String content,boolean success,long seconds){
         bubble.show(bubble.phase().finished(success,expanded));
-        heading.setText(success?"识屏回答 · "+seconds+" 秒":"识屏提示");
         answer=success?content:"";
-        text.setText(content);
-        copy.setEnabled(success);copy.setAlpha(success?1:.5f);
+        showAnswer(success?(localOnly?"本机识字":"识屏回答")+" · "+seconds+" 秒":"识屏提示",content);
+        if(!showingOriginal)updateCopy();
         read.setText("再读一次");
         if(!expanded && bubble.phase()==ReaderProgress.IDLE)expand(true);
-        if(!success)scroll.scrollTo(0,0);
+        if(!success && !showingOriginal)scroll.scrollTo(0,0);
     }
     void close(){
         if(!attached)return;
         attached=false;
+        copy.removeCallbacks(resetCopy);
+        text.setText("");
+        answer=message=original=title="";
         try{windows.removeViewImmediate(root);}catch(RuntimeException ignored){}
     }
 }

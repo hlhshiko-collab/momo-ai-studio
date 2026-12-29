@@ -397,6 +397,8 @@ body.reading .app {
 }
 .reader-modes button {
   flex: 1;
+  min-width: 0;
+  line-height: 1.4;
   min-height: 42px;
   font-size: 14px;
   color: var(--muted);
@@ -413,6 +415,11 @@ body.reading .app {
   content: '✓';
   font-weight: 700;
   margin-right: 6px;
+}
+@media (max-width: 380px) {
+  .reader-modes { gap: 5px; }
+  .reader-modes button { font-size: 13px; padding-inline: 2px; }
+  .reader-modes [aria-pressed='true']::before { content: none; }
 }
 #readerNotice:empty {
   display: none;
@@ -460,6 +467,15 @@ body.reading .app {
   }
   #screenWorkspace:has(#readerAction:not([hidden])) #visionModel {
     max-width: 47%;
+  }
+}
+/* Keep the start button above the bottom navigation on shorter phones. */
+@media (max-width: 600px) and (max-height: 840px) {
+  #readerInfo[data-state='idle'] .reader-intro {
+    display: none;
+  }
+  #readerInfo[data-state='idle'] #readerQuality {
+    margin-top: 0;
   }
 }
 /* Personal area and handoff between devices */

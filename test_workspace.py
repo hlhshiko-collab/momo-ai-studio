@@ -13,7 +13,7 @@ from zipfile import ZipFile
 from playwright.sync_api import sync_playwright, expect
 import test_studio as t
 
-APK = t.ROOT / 'AI-Studio-20.3.apk'
+APK = t.ROOT / 'AI-Studio-Reader-20.4.apk'
 ORIGIN = 'https://appassets.androidplatform.net'
 TICKET = '/incoming/87654321-1234-1234-1234-123456789abc'
 check = t.check
@@ -114,8 +114,9 @@ def floating_reader(p):
     for w in (320,360,393,428,760):
         p.set_viewport_size({'width':w,'height':795})
         assert p.evaluate("document.body.scrollWidth<=innerWidth && $('readerAction').scrollWidth <= $('readerAction').clientWidth+1")
-        assert p.evaluate("['readerHD','readerCompact'].every(id => $(id).scrollWidth <= $(id).clientWidth+1)")
+        assert p.evaluate("['readerHD','readerLocal','readerCompact'].every(id => $(id).scrollWidth <= $(id).clientWidth+1)")
     p.set_viewport_size({'width':360,'height':780})
+    assert p.evaluate("$('readerAction').getBoundingClientRect().bottom <= $('mobileNav').getBoundingClientRect().top")
     q('#readerAction').click()
     expect(q('#settingsDetails')).to_be_visible()
     q('#applySettings').click()
@@ -187,6 +188,27 @@ def floating_reader(p):
     p.wait_for_function("()=>outgoing.filter(op=>op==='readerStop').length===2")
     p.evaluate("post({op:'readerState',state:'idle',message:''})")
     check(p.evaluate("outgoing.filter(op=>op==='readerStart').length===4"),'Gemini 和 Momo 路由、拒绝明文、切换凭证结束识屏')
+    p.evaluate("$('apiKey').value=''")
+    q('#readerLocal').click()
+    expect(q('#visionModel')).to_be_hidden()
+    expect(q('#screenInstructions')).to_be_hidden()
+    expect(q('#readerDisclosure')).to_contain_text('仅在本机')
+    q('#readerAction').click()
+    p.wait_for_function('()=>readerMsg.localOnly===true')
+    assert p.evaluate('readerMsg')=={'op':'readerStart','localOnly':True}
+    expect(q('#readerHD')).to_be_disabled()
+    p.evaluate("post({op:'readerState',state:'active',localOnly:true})")
+    expect(q('#readerSummary')).to_contain_text('不上传')
+    q('#manualTab').click()
+    expect(q('#screenInstructions')).to_be_visible()
+    q('#readerTab').click()
+    q('#readerAction').click()
+    p.wait_for_function("()=>outgoing.filter(op=>op==='readerStop').length===3")
+    p.evaluate("post({op:'readerState',state:'idle',message:''})")
+    q('#readerHD').click()
+    expect(q('#visionModel')).to_be_visible()
+    expect(q('#readerQualityHint')).to_contain_text('查看原文')
+    check(True,'本机识字不要求 Key，不向原生端传递密钥、网址、提问、模型或草稿')
     p.evaluate("""()=>{$('prompt').value='';$('apiKey').value='';providerConfig.active='grsai';
        providerConfig.profiles.grsai.node='china';$('manualModel').value='';goTo('chat')}""")
 
@@ -231,7 +253,7 @@ def android(b,data):
     p.wait_for_function("()=>outgoing.includes('ready')")
     q('#hubBtn').click()
     expect(q('#hub [data-install]')).to_be_hidden()
-    expect(q('#hubVersion')).to_contain_text('安卓体验')
+    expect(q('#hubVersion')).to_contain_text('安卓识屏')
     p.evaluate("studioBack()")
     expect(q('#hub')).to_be_hidden()
     q('#migrateStart').click()

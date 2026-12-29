@@ -75,7 +75,7 @@ public final class StudioActivity extends Activity {
     static void tests()throws Exception{
         JSONObject chat=fixture("chat","v1/chat/completions");
         VisionCall first=new VisionCall(new VisionCall.Config(chat));
-        JSONObject payload=first.payload("image/png","AAA");
+        JSONObject payload=first.payload("image/png","AAA","");
         check(payload.getJSONArray("messages").length()==1 && !payload.toString().contains("offline"));
         JSONObject photo=payload.getJSONArray("messages").getJSONObject(0).getJSONArray("content")
                 .getJSONObject(1).getJSONObject("image_url");
@@ -83,7 +83,8 @@ public final class StudioActivity extends Activity {
         chat.put("model","gpt-6.3-astra");
         for(boolean hd:new boolean[]{true,false}){
             VisionCall gpt=new VisionCall(new VisionCall.Config(chat.put("hd",hd)));
-            JSONArray parts=gpt.payload("image/jpeg","BB").getJSONArray("messages").getJSONObject(0).getJSONArray("content");
+            JSONArray parts=gpt.payload("image/jpeg","BB","校对文字").getJSONArray("messages").getJSONObject(0).getJSONArray("content");
+            check(parts.length()==2 && parts.getJSONObject(0).getString("text").contains("校对文字")==hd);
             check(!parts.getJSONObject(0).getString("text").contains("简短"));
             JSONObject image=parts.getJSONObject(1).getJSONObject("image_url");
             check(image.getString("url").equals("data:image/jpeg;base64,BB"));
@@ -92,13 +93,17 @@ public final class StudioActivity extends Activity {
         check("A".equals(parse(first,"{\"choices\":[{\"message\":{\"content\":\"A\"}}]}")));
         check("AB".equals(parse(first,"data: {\"choices\":[{\"delta\":{\"content\":\"A\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"B\"}}]}\n\ndata: [DONE]\n")));
         VisionCall gem=new VisionCall(new VisionCall.Config(fixture("gemini","v1beta/models/qa:streamGenerateContent?alt=sse")));
-        JSONObject inline=gem.payload("image/png","AA").getJSONArray("contents").getJSONObject(0)
+        check(gem.payload("image/png","AA","识字样例").toString().contains("识字样例"));
+        JSONObject inline=gem.payload("image/png","AA","识字样例").getJSONArray("contents").getJSONObject(0)
                 .getJSONArray("parts").getJSONObject(1).getJSONObject("inlineData");
         check("image/png".equals(inline.getString("mimeType")) && "AA".equals(inline.getString("data")));
         check("Y".equals(parse(gem,"[{\"candidates\":[{\"content\":{\"parts\":[{\"thought\":true,\"text\":\"X\"},{\"text\":\"Y\"}]}}]}]")));
         VisionCall responses=new VisionCall(new VisionCall.Config(fixture("responses","v1/responses").put("model","gpt-6.3-astra")));
-        JSONObject response=responses.payload("image/png","AA");
-        check(!response.getBoolean("store"));
+        JSONObject response=responses.payload("image/png","AA","识字样例");
+        check(!response.getBoolean("store") && response.toString().contains("识字样例"));
+        VisionCall.Config local=new VisionCall.Config(new JSONObject().put("localOnly",true));
+        check(local.localOnly && local.url==null && local.hd && !local.customHost());
+        try{new VisionCall(local);throw new AssertionError();}catch(IllegalArgumentException expected){}
         JSONObject input=response.getJSONArray("input").getJSONObject(0).getJSONArray("content").getJSONObject(1);
         check("high".equals(input.getString("detail")) && "data:image/png;base64,AA".equals(input.getString("image_url")));
         check("A".equals(parse(responses,"data: {\"type\":\"response.output_text.delta\",\"delta\":\"A\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{\"output_text\":\"A\"}}\n")));
@@ -131,6 +136,32 @@ public final class StudioActivity extends Activity {
         check(large.x<=4096 && large.x*large.y<=5*1024*1024);
         Log.i(TAG,"PASS protocols / detail / stream / hosts / blank frame / RGBA / PNG / JPEG / dimensions");
     }
+    private void testText(){
+        try{
+            android.graphics.Bitmap page=android.graphics.Bitmap.createBitmap(720,1000,android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas=new android.graphics.Canvas(page);
+            canvas.drawColor(android.graphics.Color.WHITE);
+            android.graphics.Paint ink=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            ink.setTextSize(32);
+            canvas.drawText("校园摄影课程",72,150,ink);
+            canvas.drawText("第一章 画面构图与色彩",72,260,ink);
+            canvas.drawText("2026",72,380,ink);
+            ByteBuffer pixels=ByteBuffer.allocate(page.getByteCount());
+            page.copyPixelsToBuffer(pixels);
+            pixels.flip();
+            page.recycle();
+            ReaderFrame input=ReaderFrame.encode(pixels,720,1000,4,720*4,true);
+            String text=ReaderOcr.read(getApplicationContext(),input);
+            check(text!=null && text.contains("摄影") && text.contains("2026"));
+            JSONObject chat=fixture("chat","v1/chat/completions").put("model","gpt-6.3-astra");
+            VisionCall client=new VisionCall(new VisionCall.Config(chat));
+            JSONObject body=client.payload(input.mime,Base64.encodeToString(input.bytes,Base64.NO_WRAP),text);
+            JSONArray parts=body.getJSONArray("messages").getJSONObject(0).getJSONArray("content");
+            check(parts.length()==2 && parts.getJSONObject(0).getString("text").contains("摄影"));
+            check(parts.getJSONObject(1).getJSONObject("image_url").getString("url").startsWith("data:image/png;"));
+            Log.i(TAG,"PASS offline OCR / single PNG plus recognized text / local request guard");
+        }catch(Throwable t){Log.e(TAG,"FAIL offline OCR",t);}
+    }
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
         try{
@@ -141,6 +172,7 @@ public final class StudioActivity extends Activity {
                 installed=true;
             }
             tests();
+            new Thread(this::testText).start();
             LinearLayout view=new LinearLayout(this);
             view.setOrientation(LinearLayout.VERTICAL);view.setGravity(Gravity.CENTER);
             status=new TextView(this);

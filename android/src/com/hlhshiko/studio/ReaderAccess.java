@@ -62,7 +62,7 @@ final class ReaderAccess {
         try {
             JSONObject data=new JSONObject().put("op","readerState").put("state",status).put("message",message);
             if(active!=null)data.put("provider",active.provider).put("model",active.model)
-                    .put("question",active.question).put("hd",active.hd);
+                    .put("question",active.question).put("hd",active.hd).put("localOnly",active.localOnly);
             report.accept(data);
         } catch(JSONException ignored){}
     }
@@ -82,7 +82,7 @@ final class ReaderAccess {
             state("请按系统提示授权。");
             if(pending.customHost()){
                 new AlertDialog.Builder(owner).setTitle("确认识屏服务地址")
-                    .setMessage("点取景图标读屏会把当前画面、问题和 API Key 发送到你填写的服务地址。\n\n"+
+                    .setMessage("点取景图标读屏会把当前画面、增强模式识别的文字、问题和 API Key 发送到你填写的服务地址。\n\n"+
                         pending.url.getAuthority()+"\n\n请确认你信任这个地址。")
                     .setPositiveButton("继续",(d,i)->begin())
                     .setNegativeButton("取消",(d,i)->fail("已取消开启。"))
@@ -94,13 +94,13 @@ final class ReaderAccess {
         if(pending==null)return;
         if(Settings.canDrawOverlays(owner)){notification();return;}
         waiting=OVERLAY;
-        state("找到 AI Studio，允许显示在其他应用上层，再返回这里。");
+        state("找到 AI Studio 识屏版，允许显示在其他应用上层，再返回这里。");
         try{
             owner.startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                     Uri.parse("package:"+owner.getPackageName())),OVERLAY);
         }catch(Exception e){
             try{owner.startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),OVERLAY);}
-            catch(Exception ignored){fail("请在系统设置中为 AI Studio 开启悬浮窗权限后重试。");}
+            catch(Exception ignored){fail("请在系统设置中为 AI Studio 识屏版开启悬浮窗权限后重试。");}
         }
     }
     private void notification(){
@@ -131,7 +131,7 @@ final class ReaderAccess {
         if(request!=waiting || pending==null)return;
         if(request==OVERLAY){
             if(Settings.canDrawOverlays(owner))notification();
-            else fail("没有悬浮窗权限。请在系统里允许 AI Studio 显示在其他应用上层。");
+            else fail("没有悬浮窗权限。请在系统里允许 AI Studio 识屏版显示在其他应用上层。");
         }else if(request==CAPTURE){
             if(code!=Activity.RESULT_OK || data==null){fail("已取消共享，没有读取画面。");return;}
             if(!Settings.canDrawOverlays(owner)){fail("请重新允许悬浮窗权限。");return;}

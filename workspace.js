@@ -12,8 +12,8 @@
     weekday: 'long',
   }).format(new Date());
   if (native) {
-    $('hubVersion').textContent = '安卓体验版 · v20.3';
-    $('screenFrameStatus').textContent = '系统截图后点「分享 → AI Studio → 屏幕助手」，可先预览再提问。';
+    $('hubVersion').textContent = '安卓识屏版 · v20.4';
+    $('screenFrameStatus').textContent = '系统截图后点「分享 → AI Studio 识屏版 → 屏幕助手」，可先预览再提问。';
   }
 
   function showDrawer(starred = false) {

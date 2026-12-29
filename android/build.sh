@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline build with JDK 17+ and Android SDK 36. Credentials stay outside this checkout.
+# Build with JDK 17+ and Android SDK 36. Credentials stay outside this checkout.
 set -euo pipefail
 cd "$(dirname "$0")"/..
 test -f "$STUDIO_KEYSTORE"
@@ -8,6 +8,7 @@ build="$ANDROID_HOME/build-tools/36.0.0"
 platform="$ANDROID_HOME/platforms/android-36/android.jar"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+source android/ocr.sh
 mkdir -p "$work"/{assets,classes,dex}
 python3 - "$work/assets" <<'PY'
 from pathlib import Path
@@ -30,16 +31,12 @@ for f in ['LICENSE-lucide.txt','android/native.js']:
 (target/'index.html').write_text(src.replace('<meta charset="utf-8" />','<meta charset="utf-8" />\n    <script src="./native.js"></script>',1))
 PY
 "$build/aapt2" compile --dir android/res -o "$work/res.zip"
-"$build/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml --java "$work/generated" -A "$work/assets" -o "$work/unsigned.apk" "$work/res.zip"
-java com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$platform:$build/core-lambda-stubs.jar" -d "$work/classes" "$work/generated/com/hlhshiko/studio/R.java" android/src/com/hlhshiko/studio/*.java
-"$build/d8" --release --min-api 26 --lib "$platform" --output "$work/dex" "$work"/classes/com/hlhshiko/studio/*.class
-python3 - "$work" <<'PY'
-import zipfile,sys,pathlib
-w=pathlib.Path(sys.argv[1])
-with zipfile.ZipFile(w/'unsigned.apk','a') as z:z.write(w/'dex/classes.dex','classes.dex',compress_type=zipfile.ZIP_DEFLATED)
-PY
+"$build/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml --rename-manifest-package com.hlhshiko.studio.readerplus --java "$work/generated" -A "$work/assets" -o "$work/unsigned.apk" "$work/res.zip"
+java com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 -Xlint:-options -bootclasspath "$platform:$build/core-lambda-stubs.jar" -classpath "$work/ocr.jar" -d "$work/classes" "$work/generated/com/hlhshiko/studio/R.java" android/src/com/hlhshiko/studio/*.java
+"$build/d8" --release --min-api 26 --lib "$platform" --output "$work/dex" "$work/ocr.jar" "$work"/classes/com/hlhshiko/studio/*.class
+reader_add_code "$work/unsigned.apk"
 "$build/zipalign" -f -p 4 "$work/unsigned.apk" "$work/aligned.apk"
-name=AI-Studio-20.3.apk
+name=AI-Studio-Reader-20.4.apk
 "$build/apksigner" sign --ks "$STUDIO_KEYSTORE" --ks-pass "file:$STUDIO_PASSWORD_FILE" --v4-signing-enabled false --out "$work/$name" "$work/aligned.apk"
 "$build/apksigner" verify --verbose --print-certs "$work/$name"
 "$build/zipalign" -c 4 "$work/$name"

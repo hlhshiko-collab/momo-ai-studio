@@ -1,14 +1,14 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut android:shortcutId="chat" android:icon="@drawable/chat" android:shortcutShortLabel="@string/chat">
-        <intent android:action="com.hlhshiko.studio.chat" android:targetPackage="com.hlhshiko.studio" android:targetClass="com.hlhshiko.studio.StudioActivity"/>
+        <intent android:action="com.hlhshiko.studio.readerplus.chat" android:targetPackage="com.hlhshiko.studio.readerplus" android:targetClass="com.hlhshiko.studio.StudioActivity"/>
     </shortcut>
     <shortcut android:shortcutId="image" android:icon="@drawable/image" android:shortcutShortLabel="@string/image">
-        <intent android:action="com.hlhshiko.studio.image" android:targetPackage="com.hlhshiko.studio" android:targetClass="com.hlhshiko.studio.StudioActivity"/>
+        <intent android:action="com.hlhshiko.studio.readerplus.image" android:targetPackage="com.hlhshiko.studio.readerplus" android:targetClass="com.hlhshiko.studio.StudioActivity"/>
     </shortcut>
     <shortcut android:shortcutId="video" android:icon="@drawable/video" android:shortcutShortLabel="@string/video">
-        <intent android:action="com.hlhshiko.studio.video" android:targetPackage="com.hlhshiko.studio" android:targetClass="com.hlhshiko.studio.StudioActivity"/>
+        <intent android:action="com.hlhshiko.studio.readerplus.video" android:targetPackage="com.hlhshiko.studio.readerplus" android:targetClass="com.hlhshiko.studio.StudioActivity"/>
     </shortcut>
     <shortcut android:shortcutId="screen" android:icon="@drawable/screen" android:shortcutShortLabel="@string/screen">
-        <intent android:action="com.hlhshiko.studio.screen" android:targetPackage="com.hlhshiko.studio" android:targetClass="com.hlhshiko.studio.StudioActivity"/>
+        <intent android:action="com.hlhshiko.studio.readerplus.screen" android:targetPackage="com.hlhshiko.studio.readerplus" android:targetClass="com.hlhshiko.studio.StudioActivity"/>
     </shortcut>
 </shortcuts>

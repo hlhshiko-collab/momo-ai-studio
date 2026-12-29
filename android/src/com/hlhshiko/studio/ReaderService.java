@@ -18,6 +18,10 @@ import android.view.WindowManager;
 import android.widget.Toast;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.RejectedExecutionException;
 
 /** User-initiated, visible projection session. The display has no output surface between user taps. */
 public final class ReaderService extends Service implements ReaderOverlay.Actions {
@@ -48,6 +52,7 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
         inStudio=shown;
         if(current!=null){
             if(shown && current.grabbing)current.invalidate();
+            if(shown && current.recognizing)current.cancel();
             current.overlay.hide(shown||current.grabbing);
         }
     }
@@ -56,6 +61,10 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
     // Cancelling a grab must never remove a queued projection-stop callback.
     private final Handler platform=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    // The native recognizer is blocking. Never queue old screenshots or delay network cancellation.
+    private static final ThreadPoolExecutor OCR=new ThreadPoolExecutor(0,1,15L,
+            TimeUnit.SECONDS,new SynchronousQueue<Runnable>());
+    private boolean recognizing;
     private VisionCall.Config config;
     private MediaProjection projection;
     private VirtualDisplay display;
@@ -96,7 +105,7 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
             PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder builder=new Notification.Builder(this,CHANNEL)
                 .setSmallIcon(R.drawable.reader).setOngoing(true).setOnlyAlertOnce(true)
-                .setContentTitle("AI Studio · 悬浮识屏已开启")
+                .setContentTitle(config.localOnly?"AI Studio · 仅本机识字":"AI Studio 识屏版 · 悬浮识屏已开启")
                 .setContentText("点取景图标读屏，点圆环看回答，长按可结束")
                 .setContentIntent(open).setVisibility(Notification.VISIBILITY_PRIVATE)
                 .addAction(new Notification.Action.Builder(null,"结束共享",stop).build());
@@ -164,7 +173,7 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
         catch(RuntimeException e){finish("屏幕尺寸已变化，请重新开启共享。");}
     }
     @Override public void capture(){
-        if(closed || grabbing || call!=null || inStudio)return;
+        if(closed || grabbing || recognizing || call!=null || inStudio)return;
         if(!permitted()){stop();return;}
         grabbing=true;
         int ticket=++sequence;
@@ -226,13 +235,44 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
         grabbing=false;
         overlay.loading(startTime,picture.label());
         overlay.hide(false);
+        if(!config.hd){send(ticket,picture,"");return;}
+        recognizing=true;
+        Context app=getApplicationContext();
+        try{
+            OCR.execute(()->{
+                String result=ReaderOcr.read(app,picture);
+                main.post(()->recognized(ticket,picture,result));
+            });
+            main.postDelayed(()->recognized(ticket,picture,null),config.localOnly?30000:15000);
+        }catch(RejectedExecutionException e){
+            complete("上次识字还在结束，请稍后再试。没有发送画面。",false);
+        }
+    }
+    private void recognized(int ticket,ReaderFrame picture,String result){
+        // Both timeout and completion come through here. Only one may advance the current capture.
+        if(!live(ticket)||!recognizing)return;
+        recognizing=false;
+        main.removeCallbacksAndMessages(null);
+        if(!permitted()){stop();return;}
+        if(inStudio || !visible){complete("共享的应用已不可见，本次画面没有发送。",false);return;}
+        boolean found=result!=null && !result.isEmpty();
+        if(config.localOnly){
+            complete(found?result:result==null?"本机识字未完成。请稍后重试，画面没有上传。":
+                    "没有识别到清晰文字。请放大需要阅读的部分再试，画面没有上传。",found);
+            return;
+        }
+        send(ticket,picture,result);
+    }
+    private void send(int ticket,ReaderFrame picture,String reference){
+        if(config.localOnly)throw new IllegalStateException();
+        overlay.sending(reference);
         VisionCall request=call=new VisionCall(config);
         main.postDelayed(()->{
             if(live(ticket))complete("等待超时，已取消本地请求。服务商可能已经计费。",false);
         },120000);
         worker.execute(()->{
             try{
-                String result=request.run(picture,part->main.post(()->{if(live(ticket))overlay.partial(part);}));
+                String result=request.run(picture,reference,part->main.post(()->{if(live(ticket))overlay.partial(part);}));
                 main.post(()->{if(live(ticket) && result!=null)complete(result,true);});
             }catch(VisionCall.Failure e){
                 main.post(()->{if(live(ticket))complete(e.getMessage(),false);});
@@ -242,10 +282,12 @@ public final class ReaderService extends Service implements ReaderOverlay.Action
         });
     }
     @Override public void cancel(){
-        if(!closed && call!=null)complete("已取消等待。已提交的请求仍可能计费。",false);
+        if(!closed && recognizing)complete("已取消本机识字，没有发送画面。",false);
+        else if(!closed && call!=null)complete("已取消等待。已提交的请求仍可能计费。",false);
     }
     private void invalidate(){
         ++sequence;
+        recognizing=false;
         main.removeCallbacksAndMessages(null);
         grabbing=false;
         if(frames!=null){

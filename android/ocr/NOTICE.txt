@@ -1,0 +1,14 @@
+Local screenshot text recognition in AI Studio
+
+Tesseract4Android 4.9.0 (standard build)
+Copyright 2019 Adaptech s.r.o., Robert Pösel
+https://github.com/adaptech-cz/Tesseract4Android/tree/4.9.0
+Includes code based on tess-two and Tesseract Tools for Android.
+Tesseract OCR 5.5.1 and tessdata_fast chi_sim (4.1.0)
+https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0
+Apache License 2.0, see apache.txt.
+
+Leptonica 1.85.0, see leptonica.txt.
+libpng 1.6.48, see libpng.txt.
+This software is based in part on the work of the Independent JPEG Group.
+libjpeg v9f, see jpeg.txt.

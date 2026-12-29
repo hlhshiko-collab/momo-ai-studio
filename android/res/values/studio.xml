@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app">AI Studio</string>
+    <string name="app">AI Studio 识屏版</string>
     <string name="chat">文字对话</string>
     <string name="image">图片创作</string>
     <string name="video">视频创作</string>
     <string name="screen">屏幕助手</string>
-    <color name="brand">#116853</color>
+    <color name="brand">#145784</color>
     <style name="Studio" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
